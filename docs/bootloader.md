@@ -1,7 +1,7 @@
 # Bootloader, unlocking and recovery
 
-Nothing here was run on the device. It comes from the properties of a running projector
-and from the strings and code inside the official 2.6.139 firmware (`MBOOT` partition).
+The bootloader itself was not entered. The facts come from a running projector, from one
+reboot with the USB OTG switch on, and from the official 2.6.139 firmware (`MBOOT` partition).
 Treat every "likely" as unconfirmed until it is checked on hardware.
 
 ## What is confirmed, and what is only inferred
@@ -54,8 +54,9 @@ whether a `.bin` with a modified boot partition installs. The community `mstar-b
 repacks these images; checking whether its output installs would answer this.
 
 ### 4. How do you enter fastboot, physically?
-**Unknown.** `adb reboot bootloader` is the likely way in. The external port shares its controller
-with the OTG hardware, but nobody has seen it work as a device yet, in Android or in the bootloader.
+**Unknown.** `adb reboot bootloader` is the likely way in. The external port
+is set to device mode under Android now, but no computer has been connected to it yet, in Android or
+in the bootloader.
 
 ### 5. Is entering fastboot reversible without reflashing?
 **Not established.** The code suggests it should be: `fastboot reboot` returns to a normal boot,
@@ -66,11 +67,12 @@ bootloader. If the external port does not expose the device link in the bootload
 could sit in fastboot with no way to send `fastboot reboot`; whether a power cycle then returns to
 a normal boot is itself unconfirmed. So entering the bootloader is **not** a safe step yet.
 
-## Do not connect a computer to the USB-A port yet
+## Before a computer goes on the USB-A port
 
-An ordinary USB-A to USB-A cable joins the 5 V supplies of both sides. The driver gives no sign that
-the projector turns its 5 V off in device mode (see below). Measure the port with a USB tester in
-both modes first, or use a cable or adapter that does not connect the 5 V line.
+The voltage on the port has not been measured. Two simple observations suggest that it is off in device
+mode (see below), but it could come back during a start, when the bootloader looks for a USB disk. Use a
+cable or adapter that does not connect the 5 V line, plug it in only after Android has started, and
+unplug it before every reboot.
 
 ## Official recovery
 
@@ -106,21 +108,46 @@ may decline it. There is no evidence either way yet that they offer one.
 - In the settings app, `USB_MODE_HOST` is 0 and `USB_MODE_DEVICE` is 1. Turning the switch **on** saves
   mode 1, device, and offers a reboot. Turning it off saves 0 and offers none.
 - The role comes from the boot argument `USB_OTG_SOFTWARE_ID=host|device`. The bootloader has the
-  messages "otg mode is switched to host" and "... to device", so it probably sets the argument from
-  the saved mode. The switch does not change the role of a running system.
+  messages "otg mode is switched to host" and "... to device", and the test below shows that the saved
+  mode ends up in the argument. The switch does not change the role of a running system.
 
 The name is misleading: "Enable USB OTG" means device mode, and USB disks, mice and Ethernet adapters
-should stop working on the port after the next reboot.
+stop working on the port after the next reboot. Turn the switch off and reboot to get them back.
+
+### Test: reboot with the switch on
+
+Read over Wi-Fi adb before and after, with no computer on the port.
+
+| | Host mode | Device mode |
+|---|---|---|
+| Boot argument | `USB_OTG_SOFTWARE_ID=host` | `USB_OTG_SOFTWARE_ID=device` |
+| Bus of the external port (EHCI-1) | mouse at `1-1` | root hub only |
+| `sys.usb.ffs.ready` | 0 | 1 |
+| Internal camera (EHCI-2) and Wi-Fi chip (EHCI-3) | present | present |
+| Link to a computer | disconnected | disconnected |
+
+It was not recorded whether the mouse was plugged in during the second capture, so the empty bus alone
+proves little. The boot argument is the solid evidence: it confirms that the switch sets the role for the
+next start. `ffs.ready=1` means that adb is
+ready on the Android side. It does not show that a computer can connect.
 
 ### 5 V supply
 
-`ms_otg_set_vbus` can turn the supply off only through `pwrctl_pin` in the device tree or a build with
-`VBUS_SWITCH_GPIO`. The stock device tree has no such entry, and the realme source does not define the
-macro. The driver clears `VBUS_OFF` when it goes to host mode and never sets it for device mode. Assume
-that 5 V stays on until a measurement shows otherwise.
+**Measured: nothing.** No voltmeter or USB tester has been used.
+
+**Observed in device mode:** a mouse on the port does not light up, and a phone does not charge. The
+mouse worked on this port in host mode. Both observations fit a port without 5 V. They do not give a
+voltage, and they do not cover the time during a start.
+
+**Source code:** the realme driver has no visible way to turn the supply off on this board. There is no
+`pwrctl_pin` in the stock device tree, no `VBUS_SWITCH_GPIO`, and `VBUS_OFF` is cleared for host mode but
+never set for device mode. If the port really is off, the stock firmware does it somewhere else.
+
+The realme device controller driver does not use a 5 V signal from the computer to start a connection
+(`vbus_session` is commented out). So a cable without the 5 V line may be enough. This is not tested.
 
 ### Still open
 
-- Does the port really become a device after a reboot with the switch on?
-- Is 5 V off in that mode?
+- What is the voltage on the port in both modes, and during a start?
+- Does a computer see the projector on this port?
 - Does device mode also work in the bootloader?
