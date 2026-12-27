@@ -113,3 +113,35 @@ XGIMI has no public unlock page. A request should go to their support with the m
 and ask specifically for a developer unlock method or an unlock token for this bootloader. A draft
 for the source code is in [gpl-request.md](gpl-request.md); an unlock request is separate, and XGIMI
 may decline it. There is no evidence either way yet that they offer one.
+
+## USB topology (read from the running projector)
+
+Found over the network adb session, read-only. Resolves open question 1 in part:
+the hardware has a role-switchable port, but reaching it needs a settings change, not a reboot.
+
+- **Four host controllers and one device controller.** Platform devices: `Mstar-ehci-1..4`,
+  `Mstar-otg`, `Mstar-udc`. `/sys/class/udc` has `Mstar-udc`.
+- **The network link is on a host controller.** `eth1` (the Realtek USB 10/100 adapter that
+  carries adb now) sits at `Mstar-ehci-1/usb1/1-1/1-1.4` — behind an internal hub, host side.
+- **One OTG port can switch roles by software.** Kernel `CONFIG_MS_OTG_ENABLE=y`,
+  `CONFIG_USB_MS_OTG=y`, `CONFIG_MS_OTG_SOFTWARE_ID=y`; bootloader prints
+  `otg mode is switched to host` / `... to device`. The role is a software ID, not a physical pin.
+- **It is forced to host now.** The dump shows `USB_OTG_SOFTWARE_ID=host`.
+- **The driver confirms the switch.** `drivers/usb/phy/phy-ms-usb.c` exposes a `software_id`
+  sysfs attribute (root-only): writing `0` sets host, `1` sets device
+  (`set_software_id`: "set ID = 1 (device)"). This is what the XGIMI Developer-options
+  **OTG switch** (`enable_otg`, `nowusbMode`) flips.
+
+**So:** the external USB-A port is almost certainly the `Mstar-otg` port (the only role-switchable
+one; the Realtek is on a host-only hub), and it currently acts as a host, which is why a PC sees
+nothing. To make it a device needs `software_id=1` — reachable without root through the
+Developer-options OTG toggle, and reversible by toggling back.
+
+Not confirmed: that the physical USB-A maps to `Mstar-otg` rather than a host hub port (the DTB
+nodes are stubs with no port map), and that device mode also applies in the bootloader, not only
+under Android.
+
+### The safe experiment (a reversible settings change, not read-only)
+In Developer options, turn the OTG / USB mode switch to device, connect USB-A-to-A to a PC, and
+check `adb devices` / `lsusb` for a new USB entry. Turn it back afterwards. This stays in Android,
+does not reboot, and does not touch the bootloader.
