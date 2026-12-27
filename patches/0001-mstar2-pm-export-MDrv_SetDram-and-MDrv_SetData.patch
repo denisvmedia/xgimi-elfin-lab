@@ -1,0 +1,40 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Denis V <5462781+denisvmedia@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 20:25:58 +0100
+Subject: [PATCH] mstar2: pm: export MDrv_SetDram and MDrv_SetData
+
+The stock mik.ko needs both. The code follows the Amazon Fire TV t31 4.9
+kernel (drivers/mstar2/drv/pm/mdrv_pm.c, davift/FireOS_FireTV_and_FireStick
+224f8510bd73). Checked against the stock Elfin 2.6.139 kernel: both
+functions only store the address and the size in two variables, and the
+prototypes give the CRCs that mik.ko expects (fa070bcb, bf8e52e2).
+---
+ drivers/mstar2/drv/pm/mdrv_pm.c | 18 ++++++++++++++++++
+ 1 file changed, 18 insertions(+)
+
+diff --git a/drivers/mstar2/drv/pm/mdrv_pm.c b/drivers/mstar2/drv/pm/mdrv_pm.c
+index 363503020..9f5656f10 100755
+--- a/drivers/mstar2/drv/pm/mdrv_pm.c
++++ b/drivers/mstar2/drv/pm/mdrv_pm.c
+@@ -1576,3 +1576,21 @@ PM_Result MDrv_PM_CopyBin2Dram(void)
+     return E_PM_OK;
+ }
+ EXPORT_SYMBOL(MDrv_PM_CopyBin2Dram);
++
++/*
++ * The stock mik.ko needs these two exports. The prototypes come from the
++ * Amazon Fire TV 4.9 kernels (drivers/mstar2/drv/pm/mdrv_pm.c).
++ */
++void MDrv_SetDram(u32 u32Addr, u32 u32Size)
++{
++	gPM_DramAddr = u32Addr;
++	gPM_DramSize = u32Size;
++}
++EXPORT_SYMBOL(MDrv_SetDram);
++
++void MDrv_SetData(u32 u32Addr, u32 u32Size)
++{
++	gPM_DataAddr = u32Addr;
++	gPM_DataSize = u32Size;
++}
++EXPORT_SYMBOL(MDrv_SetData);

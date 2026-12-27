@@ -1,0 +1,23 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Denis V <5462781+denisvmedia@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 20:25:58 +0100
+Subject: [PATCH] mstar2: pm: declare MDrv_PM_CopyBin2Dram
+
+kernel/power/main.c calls it. The prototype matches the definition in
+drivers/mstar2/drv/pm/mdrv_pm.c: PM_Result MDrv_PM_CopyBin2Dram(void).
+---
+ drivers/mstar2/include/mdrv_pm.h | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/mstar2/include/mdrv_pm.h b/drivers/mstar2/include/mdrv_pm.h
+index cf9299673..7520fa5eb 100755
+--- a/drivers/mstar2/include/mdrv_pm.h
++++ b/drivers/mstar2/include/mdrv_pm.h
+@@ -295,6 +295,7 @@ PM_Result   MDrv_PM_Suspend(PM_STATE eState);
+ PM_Result   MDrv_PM_Resume(PM_STATE eState);
+ PM_Result   MDrv_PM_Reboot(PM_STATE eState);
+ PM_Result   MDrv_PM_Panic(void);
++PM_Result   MDrv_PM_CopyBin2Dram(void);
+ /* Other. */
+ u8          MDrv_PM_GetWakeupSource(void);
+ u8          MDrv_PM_GetPowerOnKey(void);

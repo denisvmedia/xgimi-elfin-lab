@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Denis V <5462781+denisvmedia@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 20:38:49 +0100
+Subject: [PATCH] mstar2: ir_mirc: turn off the TCL factory remote in the
+ shared header too
+
+ir_common.h and ir-rca-decoder.c define the same switch again.
+---
+ drivers/mstar2/drv/ir_mirc/ir_common.h                | 2 +-
+ drivers/mstar2/drv/ir_mirc/protocols/ir-rca-decoder.c | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/mstar2/drv/ir_mirc/ir_common.h b/drivers/mstar2/drv/ir_mirc/ir_common.h
+index ae1894692..e92339634 100755
+--- a/drivers/mstar2/drv/ir_mirc/ir_common.h
++++ b/drivers/mstar2/drv/ir_mirc/ir_common.h
+@@ -371,7 +371,7 @@ typedef struct IR_RC6_Spec_s{
+ int rc6_decode_init(void);
+ void  rc6_decode_exit(void);
+ #ifndef TCL_FACTORY_DRIVER
+-#define TCL_FACTORY_DRIVER    1
++#define TCL_FACTORY_DRIVER    0
+ #endif
+ //--------------------------- Toshiba [ Do not modify ]---------------------------//
+ 
+diff --git a/drivers/mstar2/drv/ir_mirc/protocols/ir-rca-decoder.c b/drivers/mstar2/drv/ir_mirc/protocols/ir-rca-decoder.c
+index cca8b619b..d2d228526 100755
+--- a/drivers/mstar2/drv/ir_mirc/protocols/ir-rca-decoder.c
++++ b/drivers/mstar2/drv/ir_mirc/protocols/ir-rca-decoder.c
+@@ -77,7 +77,7 @@ static IR_RCA_Spec_t rca;
+ static u8 u8FirstPress;
+ static u32 u32RcaSpeed;
+ 
+-#define TCL_FACTORY_DRIVER    1
++#define TCL_FACTORY_DRIVER    0
+ #if (TCL_FACTORY_DRIVER == 1)
+ 
+ #define FactoryCustomerCodeMax  10

@@ -1,0 +1,79 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Denis V <5462781+denisvmedia@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 20:29:48 +0100
+Subject: [PATCH] input: add the key codes that mstar2/ir_mirc uses
+
+The values come from the TCL mt9221 source, which this ir_mirc copy belongs
+to. Definitions that realme already has keep their value, even where TCL
+differs: KEY_YOUTUBE, KEY_NETFLIX, KEY_INFO and KEY_TV_INPUT.
+---
+ include/uapi/linux/input-event-codes.h | 58 ++++++++++++++++++++++++++
+ 1 file changed, 58 insertions(+)
+
+diff --git a/include/uapi/linux/input-event-codes.h b/include/uapi/linux/input-event-codes.h
+index 7fdd12753..9604afd97 100644
+--- a/include/uapi/linux/input-event-codes.h
++++ b/include/uapi/linux/input-event-codes.h
+@@ -892,4 +892,62 @@
+ #define SND_MAX			0x07
+ #define SND_CNT			(SND_MAX+1)
+ 
++/*
++ * Codes used by drivers/mstar2/drv/ir_mirc, with the values from the TCL
++ * mt9221 source. Existing definitions are not changed.
++ */
++#define KEY_MEDIA_RECORD	167
++#define KEY_LANG	199
++#define KEY_MEDIA_PAUSE	201
++#define KEY_GLOBAL_PLAY	251
++#define KEY_RF_LINK_STOP	252
++#define KEY_RC_DOT	0x10a
++#define KEY_BUG_REPORT	0x1b4
++#define KEY_LAST_CHANNEL	0x1c7
++#define KEY_QUICK_MENU	0x1c8
++#define KEY_USB_MEDIA	0x1e5
++#define KEY_ZEE	0x21f
++#define KEY_RC_RF_UNCONNECT	0x22b
++#define KEY_RF_LINK_S	0x22f
++#define KEY_RF_LINK_F	0x22d
++#define KEY_SET	0x231
++#define KEY_NUMBER	0x233
++#define KEY_MEDIA_NEXT	0x235
++#define KEY_HULU	0x23a
++#define KEY_MEDIA_PLAY	0x23f
++#define KEY_MEDIA_FAST_FORWARD	0x241
++#define KEY_MEDIA_STOP	0x242
++#define KEY_MEDIA_REWIND	0x243
++#define KEY_GLOBO_PLAY	0x24A
++#define KEY_ALL_APP	0x24c
++#define KEY_CMP	0x24D
++#define KEY_VGA	0x24E
++#define KEY_AV1	0x24F
++#define KEY_HDMI3	0x252
++#define KEY_TV_ON	0x253
++#define KEY_TV_OFF	0x254
++#define KEY_HDMI4	0x255
++#define KEY_HDMI1	0x256
++#define KEY_HDMI2	0x257
++#define KEY_AV2	0x258
++#define KEY_BAZOOKA	0x25b
++#define KEY_KARAOKE	0x262
++#define KEY_STAN	0x28e
++#define KEY_GALAVIEW	0x28f
++#define KEY_GUARD	0x2ec
++#define KEY_HOVRING	0x2ed
++#define KEY_WATCHLIST	0x2ee
++#define KEY_OKKO	0X2ef
++#define KEY_PRIMEVIDEO	0x2f0
++#define KEY_TOT	0x2f1
++#define KEY_LINE_TV	0x2f2
++#define KEY_FPT	0x2f3
++#define KEY_IQIYI	0x2f7
++#define KEY_DISNEY	0x2fa
++#define KEY_FREEVIEW_PLAY	0x2fb
++#define KEY_MEGOGO	0x2e9
++#define KEY_IVI	0x2ea
++#define KEY_WETV	0x2eb
++#define KEY_HD	0x2ff
++
+ #endif

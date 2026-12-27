@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Denis V <5462781+denisvmedia@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 20:29:48 +0100
+Subject: [PATCH] mstar2: ir_mirc: turn off the TCL factory remote
+
+It is a TCL product feature. The stock Elfin 2.6.139 kernel has no trace of
+it, and it needs an input event type that the realme source does not have.
+---
+ drivers/mstar2/drv/ir_mirc/protocols/ir-nec-decoder.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/mstar2/drv/ir_mirc/protocols/ir-nec-decoder.c b/drivers/mstar2/drv/ir_mirc/protocols/ir-nec-decoder.c
+index 3984eecca..ea2c4dfab 100755
+--- a/drivers/mstar2/drv/ir_mirc/protocols/ir-nec-decoder.c
++++ b/drivers/mstar2/drv/ir_mirc/protocols/ir-nec-decoder.c
+@@ -77,7 +77,7 @@ static u32 speed = 0;
+ static u32 mapnum = 0;
+ static unsigned long  KeyTime = 0;
+ static IR_NEC_Spec_t nec;
+-#define TCL_FACTORY_DRIVER    1
++#define TCL_FACTORY_DRIVER    0
+ #if (TCL_FACTORY_DRIVER == 1)
+ #define FactoryCustomerCodeMax  8
+ #define FACTORY_KEY_TIMEOUT     500  //ms

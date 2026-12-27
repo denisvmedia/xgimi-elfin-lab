@@ -1,0 +1,26 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Denis V <5462781+denisvmedia@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 20:40:51 +0100
+Subject: [PATCH] mstar2: utopia2k_str: use the int callback type of the stock
+ kernel
+
+Fire TV t31 declares FUtopiaSTR as int (*)(int, void *), TCL as unsigned.
+With the int form the CRC of mdrv_utopia2k_str_setup_function_ptr equals the
+stock one (3a3e147d), so the stock Elfin kernel uses it.
+---
+ drivers/mstar2/include/mdrv_utopia2k_str_io.h | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/mstar2/include/mdrv_utopia2k_str_io.h b/drivers/mstar2/include/mdrv_utopia2k_str_io.h
+index 216399b7b..55776354b 100755
+--- a/drivers/mstar2/include/mdrv_utopia2k_str_io.h
++++ b/drivers/mstar2/include/mdrv_utopia2k_str_io.h
+@@ -88,7 +88,7 @@ enum stage_nr {
+ };
+ #endif
+ 
+-typedef unsigned int (*FUtopiaSTR)(unsigned int u32PowerState, void* pModule);
++typedef int (*FUtopiaSTR)(int u32PowerState, void* pModule);
+ 
+ ////////////////////////////////////////////////////////////////////////////////
+ // Extern Function

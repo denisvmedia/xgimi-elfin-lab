@@ -1,0 +1,23 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Denis V <5462781+denisvmedia@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 20:27:16 +0100
+Subject: [PATCH] HID: input: include linux/version.h
+
+The file uses LINUX_VERSION_CODE and KERNEL_VERSION in the mstar power key
+code, and nothing else pulls the header in when CONFIG_MSTAR_PM is set.
+---
+ drivers/hid/hid-input.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/hid/hid-input.c b/drivers/hid/hid-input.c
+index b56c95db3..27d2db30d 100644
+--- a/drivers/hid/hid-input.c
++++ b/drivers/hid/hid-input.c
+@@ -28,6 +28,7 @@
+ #include <linux/module.h>
+ #include <linux/slab.h>
+ #include <linux/kernel.h>
++#include <linux/version.h>
+ 
+ #include <linux/hid.h>
+ #include <linux/hid-debug.h>

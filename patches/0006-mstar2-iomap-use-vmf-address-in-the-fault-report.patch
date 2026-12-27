@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Denis V <5462781+denisvmedia@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 20:29:48 +0100
+Subject: [PATCH] mstar2: iomap: use vmf->address in the fault report
+
+fault_real_address is a TCL addition to struct vm_fault. The stock Elfin
+kernel prints only vmf->address, and changing that structure would change
+the CRC of many exports. The printed offset is now page aligned.
+---
+ drivers/mstar2/drv/iomap/mdrv_iomap.c | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+diff --git a/drivers/mstar2/drv/iomap/mdrv_iomap.c b/drivers/mstar2/drv/iomap/mdrv_iomap.c
+index c84dece04..907108d15 100755
+--- a/drivers/mstar2/drv/iomap/mdrv_iomap.c
++++ b/drivers/mstar2/drv/iomap/mdrv_iomap.c
+@@ -241,7 +241,6 @@ int _miomap_cpu_page_fault_handler(struct vm_area_struct *vma, struct vm_fault *
+ 	printk(KERN_EMERG "\033[31mFunction = %s, Line = %d, pid is %d, tgid is %d, comm is %s\033[m\n", __PRETTY_FUNCTION__, __LINE__, current->pid, current->tgid, current->comm);
+ 	printk(KERN_EMERG "\033[35mvmf->pgoff   (fault_phys_address) = 0x%lX\033[m\n", vmf->pgoff << PAGE_SHIFT);
+ 	printk(KERN_EMERG "\033[31mvmf->address (fault_virt_address) = 0x%lX\n\033[m\n", vmf->address);
+-	printk(KERN_EMERG "\033[31mvmf->fault_real_address (fault_virt_address) = 0x%lX\n\033[m\n", vmf->fault_real_address);
+ 
+ 	if ((unsigned long)vma->vm_private_data == 0x1F000000)
+ 	{
+@@ -260,7 +259,7 @@ int _miomap_cpu_page_fault_handler(struct vm_area_struct *vma, struct vm_fault *
+ 	}
+ 
+ 	phys_offset = (vmf->pgoff << PAGE_SHIFT) - (unsigned long)vma->vm_private_data;	// fault phys_offset
+-	virt_offset = vmf->fault_real_address - vma->vm_start;							// fault virt_offset
++	virt_offset = vmf->address - vma->vm_start;							// fault virt_offset
+ 	printk(KERN_EMERG "\033[31mphys_offset is 0x%lX\033[m\n", phys_offset);
+ 	printk(KERN_EMERG "\033[31mvirt_offset is 0x%lX\033[m\n", virt_offset);
+ 	printk(KERN_EMERG "\033[31mbank_base is 0x%lX\033[m\n", bank_base);

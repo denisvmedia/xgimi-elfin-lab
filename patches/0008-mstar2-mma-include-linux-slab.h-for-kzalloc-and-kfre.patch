@@ -1,0 +1,21 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Denis V <5462781+denisvmedia@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 20:29:48 +0100
+Subject: [PATCH] mstar2: mma: include linux/slab.h for kzalloc and kfree
+
+---
+ drivers/mstar2/drv/mma/mma_ion.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/mstar2/drv/mma/mma_ion.c b/drivers/mstar2/drv/mma/mma_ion.c
+index f78297558..4a8331cf1 100755
+--- a/drivers/mstar2/drv/mma/mma_ion.c
++++ b/drivers/mstar2/drv/mma/mma_ion.c
+@@ -55,6 +55,7 @@
+ #include <linux/ioctl.h>
+ #include <linux/types.h>
+ #include <linux/mutex.h>
++#include <linux/slab.h>
+ #include <linux/ioctl.h>
+ #include <linux/version.h>
+ #include <linux/fs.h>

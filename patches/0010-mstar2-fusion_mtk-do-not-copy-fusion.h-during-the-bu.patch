@@ -1,0 +1,25 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Denis V <5462781+denisvmedia@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 20:38:49 +0100
+Subject: [PATCH] mstar2: fusion_mtk: do not copy fusion.h during the build
+
+The rule uses paths relative to the source tree, so it fails with O=. The
+copy is not needed: include/linux/fusion.h in the realme source is
+identical to fusion_mtk/include/fusion.h.
+---
+ drivers/mstar2/drv/fusion_mtk/Makefile | 5 -----
+ 1 file changed, 5 deletions(-)
+
+diff --git a/drivers/mstar2/drv/fusion_mtk/Makefile b/drivers/mstar2/drv/fusion_mtk/Makefile
+index b3ce73131..f55b46342 100644
+--- a/drivers/mstar2/drv/fusion_mtk/Makefile
++++ b/drivers/mstar2/drv/fusion_mtk/Makefile
+@@ -4,8 +4,3 @@ EXTRA_CFLAGS      +=  -Idrivers/mstar2/drv/fusion_mtk
+ obj-$(CONFIG_MTK_FUSION_MTK) += fusion_mtk.o
+ 
+ fusion_mtk-y := fusioncore_impl.o call.o debug.o entries.o fifo.o fusiondev.o fusionee.o list.o property.o reactor.o ref.o skirmish.o shmpool.o 
+-$(addprefix $(obj)/, $(fusion_mtk-y)):include/linux/fusion.h
+-#$(obj)/fusioncore_impl.o call.o debug.o entries.o fifo.o fusiondev.o fusionee.o list.o property.o reactor.o ref.o skirmish.o shmpool.o: include/linux/fusion.h
+-include/linux/fusion.h: FORCE
+-	@cp drivers/mstar2/drv/fusion_mtk/include/fusion.h include/linux/fusion.h -au
+-
