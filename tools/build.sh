@@ -42,6 +42,9 @@ if [ "${SKIP_CONFIG:-0}" != 1 ]; then
   cp "$stock" "$work/out/.config"
   # new in the TCL mstar2 with "default y", unknown to the stock config
   echo '# CONFIG_MTK_MIU_BW is not set' >> "$work/out/.config"
+  # GCC plugins depend on the host compiler, not on the kernel; the stock
+  # config has them off. Pin them so the build does not vary by machine.
+  echo "# CONFIG_GCC_PLUGINS is not set" >> "$work/out/.config"
   mk olddefconfig
 fi
 options() { grep -E '^(CONFIG|# CONFIG)' "$1" | sort; }
