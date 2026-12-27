@@ -22,8 +22,11 @@ checks.append(("Kernel release", release == RELEASE, release))
 checks.append(("Module version string", VERMAGIC in (OUT / "vmlinux").read_bytes(), VERMAGIC.decode().strip()))
 
 stock, built = options(TOP / "config/elfin-2.6.139.config"), options(OUT / ".config")
+# GCC plugin options are decided by the host compiler, not the kernel. They do not
+# change any symbol checksum, so they are left out of the config comparison.
 drift = sorted(f"{o}: stock {stock.get(o, 'absent')}, built {built.get(o, 'absent')}"
-               for o in stock.keys() | built.keys() if stock.get(o) != built.get(o))
+               for o in stock.keys() | built.keys()
+               if stock.get(o) != built.get(o) and not o.startswith("CONFIG_GCC_PLUGIN"))
 known = [l for l in text(TOP / "config/known-config-differences.txt").splitlines() if l and l[0] != "#"]
 new = sorted(set(drift) ^ set(known))
 checks.append(("Config", not new, f"{len(drift)} known differences" if not new else "unexpected: " + "; ".join(new)))
