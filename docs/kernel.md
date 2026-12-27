@@ -15,14 +15,18 @@
 
 You need git, curl, python3, make, bc, bison, flex, the OpenSSL headers, bubblewrap and about 10 GB of disk space.
 
+    tools/fetch_toolchain.sh
     tools/bootstrap.sh
-    tools/build.sh /path/to/gcc-4.9
+    tools/build.sh work/toolchain
+    tools/check_build.py
 
-The stock kernel was built with Linaro GCC 4.9-2014.11. That release is no longer online at Linaro. I used [Linaro GCC 4.9-2015.02](https://github.com/chombourger/gcc-linaro-4.9-2015.02-3-x86_64_arm-linux-gnueabihf), a third-party copy, inside a sandbox without network access.
+The stock kernel was built with Linaro GCC 4.9-2014.11. That release is no longer online at Linaro. I used [Linaro GCC 4.9-2015.02](https://github.com/chombourger/gcc-linaro-4.9-2015.02-3-x86_64_arm-linux-gnueabihf), a third-party copy that `fetch_toolchain.sh` pins to one commit. The build runs in a sandbox without network access.
 
 The results are in `work/out`: `arch/arm/boot/zImage`, `vmlinux` and `Module.symvers`.
 
 ## Compare with the stock kernel
+
+`tools/check_build.py` needs nothing from the projector. It compares the build with `config/stock-required-crcs.tsv`, a list of the checksums that the stock modules use. With your own copy of the modules and the boot image you can check that list and compare everything:
 
 The stock kernel is built with `CONFIG_MODVERSIONS`. Every exported symbol has a checksum of its types, and a module loads only when all checksums that it uses are equal.
 

@@ -1,0 +1,62 @@
+name: Kernel build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', 'README.md']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install build tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy bubblewrap bison flex m4 bc libssl-dev shellcheck
+          # Ubuntu 24.04 blocks the user namespaces that bubblewrap needs
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Check the scripts
+        run: |
+          shellcheck -S error tools/*.sh
+          python3 -m py_compile tools/*.py
+      - name: Record the environment
+        run: |
+          mkdir -p work/report
+          { cat /etc/os-release; uname -a; dpkg-query -W gcc make bison flex m4 bc libssl-dev bubblewrap python3; } | tee work/report/environment.txt
+      - name: Fetch the pinned compiler
+        run: tools/fetch_toolchain.sh
+      - name: Assemble the source tree
+        run: tools/bootstrap.sh
+      - name: Build
+        run: |
+          set -o pipefail
+          tools/build.sh work/toolchain 2>&1 | tee work/report/build.log | grep -E ' error: |\*\*\*|zImage is ready' || true
+          test -s work/out/arch/arm/boot/zImage
+      - name: Compare with the stock firmware
+        run: tools/check_build.py work/report/compatibility.md
+      - name: Collect the report
+        if: always()
+        run: |
+          cp work/out/.config work/report/config 2>/dev/null || true
+          cp work/out/Module.symvers work/report/ 2>/dev/null || true
+          (cd work/out && sha256sum arch/arm/boot/zImage vmlinux Module.symvers) > work/report/sha256sums.txt || true
+          git -C work/kernel rev-parse 'HEAD^{tree}' > work/report/source-tree.txt || true
+          cat work/report/compatibility.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: report
+          path: work/report

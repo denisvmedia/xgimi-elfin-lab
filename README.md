@@ -8,7 +8,16 @@ Notes, tools and patches for the first XGIMI Elfin projector (model XL03A, 2021,
 - **The network drops every 30 minutes come from the router.** Android 10 drops the whole connection when a router withdraws its IPv6 route for a second. On Wi-Fi that takes 6.8 seconds. [Details and fixes](docs/network.md).
 - **The bootloader has a fastboot mode.** Whether it can be unlocked is unknown. [What is known](docs/bootloader.md).
 
-The rebuilt kernel has **never been started**. The bootloader is locked, and equal checksums do not prove that a kernel works. Do not flash anything from this repository.
+## Status
+
+| Level | State | Checked by |
+|---|---|---|
+| Builds from public sources | [![Kernel build](https://github.com/denisvmedia/xgimi-elfin-lab/actions/workflows/build.yml/badge.svg)](https://github.com/denisvmedia/xgimi-elfin-lab/actions/workflows/build.yml) | CI, from scratch on every change |
+| Module interface equals the stock firmware | 834 of 834 symbols, 28 of 28 modules | CI, `tools/check_build.py` |
+| Behaves like the stock kernel | **Unknown** | Nothing yet |
+| Runs on the projector | **Never tried** | Nothing yet. The bootloader is locked |
+
+Equal checksums do not prove that a kernel works. Do not flash anything from this repository.
 
 ## Contents
 
@@ -20,7 +29,7 @@ The rebuilt kernel has **never been started**. The bootloader is locked, and equ
 | `docs/bootloader.md` | Verified Boot, fastboot and the official recovery |
 | `docs/gpl-request.md` | Source code request for XGIMI |
 | `patches/` | One patch per change, each with its reason |
-| `config/` | The stock kernel config, read from `/proc/config.gz` |
+| `config/` | The stock kernel config, the checksums that the stock modules need, and the known differences |
 | `tools/` | Assembly, build, checksum comparison and the network test |
 
 ## What is not here

@@ -39,6 +39,8 @@ for c in drivers/mstar2/hal/*/cpu/arm; do
   ln -s "../../$c" "arch/arm/mach-$chip"
 done
 xargs -a "$top/config/realme-generated-files.txt" -d '\n' rm -f
+# an empty include/config is enough for kbuild to call the tree dirty
+find . -mindepth 1 -type d -empty -not -path './.git/*' -delete
 # pairs like xt_MARK.h and xt_mark.h overwrote each other before publication
 python3 -I - "$tar" "$k" <<'PY'
 import collections, os, sys, tarfile
