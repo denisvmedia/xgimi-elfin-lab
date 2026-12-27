@@ -22,11 +22,16 @@ checks.append(("Kernel release", release == RELEASE, release))
 checks.append(("Module version string", VERMAGIC in (OUT / "vmlinux").read_bytes(), VERMAGIC.decode().strip()))
 
 stock, built = options(TOP / "config/elfin-2.6.139.config"), options(OUT / ".config")
-# GCC plugin options are decided by the host compiler, not the kernel. They do not
-# change any symbol checksum, so they are left out of the config comparison.
+# A few options are decided by the build host's compiler, not by the kernel, and
+# olddefconfig fills them from whatever machine runs the build. They change no
+# symbol checksum, so they are left out of the config comparison. GCC_PLUGIN* and
+# PLUGIN_HOSTCC probe the host C/C++ compiler for plugin support; KCOV* is gated
+# by a host-compiler capability test.
+HOST_OPT = ("CONFIG_GCC_PLUGIN", "CONFIG_PLUGIN_HOSTCC", "CONFIG_KCOV")
+is_host = lambda o: o.startswith(HOST_OPT)
 drift = sorted(f"{o}: stock {stock.get(o, 'absent')}, built {built.get(o, 'absent')}"
                for o in stock.keys() | built.keys()
-               if stock.get(o) != built.get(o) and not o.startswith("CONFIG_GCC_PLUGIN"))
+               if stock.get(o) != built.get(o) and not is_host(o))
 known = [l for l in text(TOP / "config/known-config-differences.txt").splitlines() if l and l[0] != "#"]
 new = sorted(set(drift) ^ set(known))
 checks.append(("Config", not new, f"{len(drift)} known differences" if not new else "unexpected: " + "; ".join(new)))
