@@ -4,28 +4,32 @@ Nothing here was run on the device. It comes from the properties of a running pr
 and from the strings and code inside the official 2.6.139 firmware (`MBOOT` partition).
 Treat every "likely" as unconfirmed until it is checked on hardware.
 
-## Confirmed state
+## What is confirmed, and what is only inferred
 
-| | |
-|---|---|
-| Verified Boot | `ro.boot.verifiedbootstate=green` |
-| Device state | `ro.boot.vbmeta.device_state=locked` |
-| dm-verity | `ro.boot.veritymode=enforcing` |
-| OEM unlock in Android | none: `ro.oem_unlock_supported` empty, no `frp` partition, no OEM-unlock service |
-| Build | `user` / `release-keys` |
+Grading matters here. Reading strings out of a bootloader binary is not the same as
+watching it run, and a kernel config is not proof that a port is wired a certain way.
 
-## What the bootloader contains
+### Confirmed (from the running projector)
+- **Bootloader locked.** `ro.boot.verifiedbootstate=green`, `ro.boot.vbmeta.device_state=locked`,
+  `ro.boot.veritymode=enforcing`, build `user` / `release-keys`.
+- **Android cannot offer "Allow OEM unlocking".** `ro.oem_unlock_supported` is empty and there is
+  no `frp` partition.
+- **The stock kernel runs a USB device (gadget) mode.** `CONFIG_USB_OTG`, `CONFIG_USB_GADGET`,
+  `CONFIG_USB_GADGET_MSB250X`, `CONFIG_USB_CONFIGFS` (FunctionFS, mass storage); props
+  `sys.usb.controller=Mstar-udc`, `sys.usb.state=adb`, `sys.usb.config=adb`; `/sys/class/udc`
+  present. So the SoC drives a USB device link, and right now it carries adb.
+  What this does **not** prove: that the device link is exposed on the external USB-A port, or
+  that it is available in the bootloader.
 
-- **A fastboot mode.** Strings: `Enter into the fastboot mode.`, `fastboot: processing commands ...`,
-  `Listening for fastboot transfer on %s`, variables `version-bootloader`, `max-download-size 0x5000000`.
-- **The standard unlock protocol:** `get_unlock_ability`, `flashing unlock`, `flashing unlock_critical`,
-  with `flashing bootloader-related partitions has its own risk` and `device locked, forbid to write flash.`
-- **Device-state storage:** `avb_setDeviceState`, `write_device_state`, `set_device_state [value]` (lock=1, unlock=0),
-  and a `dump` of device state and rollback index. The state and AVB rollback index live in RPMB.
-- **A full AVB stack:** `validate_vbmeta_public_key`, `get_vbmeta_digest`, `avb_slot_verify`-style code,
-  `androidboot.verifiedbootstate=%s`, rollback-index read/write.
-- **USB device mode for fastboot:** `USB_OTG_SOFTWARE_ID`, `OTG Base`. The USB port switches to device
-  (gadget) role to talk to a PC.
+### Inferred from the firmware binary (static analysis only, not run)
+- The bootloader has a **fastboot mode**: `Enter into the fastboot mode.`,
+  `Listening for fastboot transfer on %s`, `version-bootloader`, `max-download-size 0x5000000`.
+- It has the **unlock protocol**: `get_unlock_ability`, `flashing unlock`, `flashing unlock_critical`,
+  `device locked, forbid to write flash.`
+- It mentions **device-state and AVB** calls: `avb_setDeviceState`, `write_device_state`,
+  `set_device_state`, `validate_vbmeta_public_key`, rollback-index read/write. Where the state is
+  stored (RPMB is the usual place) is not proven here.
+- Fastboot uses **USB device/OTG** mode: `USB_OTG_SOFTWARE_ID`, `OTG Base`.
 
 ## Open questions and the evidence for each
 
@@ -57,26 +61,41 @@ Not confirmed yet: that `adb reboot bootloader` lands in fastboot (not recovery)
 cable and port.
 
 ### 5. Is entering fastboot reversible without reflashing?
-**Yes, as far as the code shows.** `fastboot reboot` returns to a normal boot, and the bootloader
-clears the one-shot flag (`setenv reboot-bootloader 0; saveenv`). Entering fastboot writes only
-that flag and the environment (a routine `saveenv`); it does **not** wipe user data. A data wipe
-needs an explicit `erase`/unlock, which the locked state refuses. So a read-only look is safe:
-enter, read variables, `fastboot reboot`.
+**Not established.** The code suggests it should be: `fastboot reboot` returns to a normal boot,
+the entry flag is one-shot (`setenv reboot-bootloader 0; saveenv`), and entering writes only that
+flag and the env, with no data wipe (a wipe needs an explicit `erase`/unlock that the locked state
+refuses). But none of this is reversible in practice until a PC can actually talk to the
+bootloader. If the external port does not expose the device link in the bootloader, the projector
+could sit in fastboot with no way to send `fastboot reboot`; whether a power cycle then returns to
+a normal boot is itself unconfirmed. So entering the bootloader is **not** a safe step yet.
 
-## Read-only check to run next (needs someone at the projector)
+## The next step that is actually safe: test the USB link under Android
 
-This only reads and is reversible. If it hangs in fastboot, `fastboot reboot` or a power cycle
-returns to normal.
+Before any reboot, find out whether a PC can see the projector's device link on the external
+USB port while Android keeps running. This changes nothing and needs no settings change.
+
+1. Connect the projector's USB-A port to a PC. The device side is USB-A, so this needs a
+   USB-A-to-A cable.
+2. On the PC, watch for a new USB device (`lsusb`, or `dmesg`), and run `adb devices`: the current
+   adb link is over the network, so a new entry here means adb is now also reachable over USB.
+
+- If the PC enumerates the projector, the external port carries the device link. Reaching the
+  bootloader's fastboot over the same port then becomes a reasoned next step (still with the
+  reversibility caveat above), and it can be studied with a PC attached the whole time.
+- If nothing appears, the external port is host-only and the device link is on another connector.
+  Fastboot may then be out of reach without opening the case, and that is worth knowing before any
+  reboot.
+
+Only after a link is proven does the read-only fastboot look below make sense, with the PC
+attached so `fastboot reboot` is always available:
 
 ```
 adb reboot bootloader
 fastboot getvar unlocked
 fastboot getvar all
-fastboot oem device-info      # many MStar bootloaders answer this
+fastboot oem device-info
 fastboot reboot
 ```
-
-Expected if unlock is blocked: `unlocked: no` and `get_unlock_ability` 0.
 
 ## Official recovery
 
