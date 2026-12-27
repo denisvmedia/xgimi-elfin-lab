@@ -1,20 +1,20 @@
-# Differences from the stock config that are explained in docs/kernel.md.
-# tools/check_build.py fails when this list and the build disagree.
-CONFIG_ARM_MTKTV_CPUFREQ: stock absent, built not set
+# Differences from the stock config that tools/check_build.py allows. Any other
+# difference fails the build. "absent" and "is not set" both count as off, so an
+# option that is simply off in one and unset in the other is not a difference.
+# A real regression such as CONFIG_KCOV=y or CONFIG_RANDSTRUCT=y is not listed and
+# therefore fails.
+
+# The exFAT driver is not in any public source tree, so the rebuilt kernel loses it.
+# See docs/kernel.md. This is the only real divergence in the kernel config.
 CONFIG_EXFAT_DEFAULT_IOCHARSET: stock "utf8", built absent
 CONFIG_EXFAT_FS: stock y, built absent
 CONFIG_EXFAT_VIRTUAL_XATTR: stock y, built absent
 CONFIG_EXFAT_VIRTUAL_XATTR_SELINUX_LABEL: stock "u:object_r:exfat:s0", built absent
-CONFIG_HAS_LED: stock absent, built not set
-CONFIG_LOG2USB: stock absent, built not set
-CONFIG_MP_ARMCE_TEST: stock absent, built not set
-CONFIG_MP_CPUQOS: stock not set, built absent
-CONFIG_MP_MZCCMDQ_HW_SPLIT: stock absent, built not set
-CONFIG_MP_QOS: stock absent, built not set
-CONFIG_MSTAR_DMIC_DRIVER: stock absent, built not set
-CONFIG_MSTAR_MT5867: stock absent, built not set
-CONFIG_MSTAR_MT5872: stock absent, built not set
-CONFIG_MSTAR_MT5889: stock absent, built not set
-CONFIG_MTKTV_CPU_THERMAL: stock absent, built not set
-CONFIG_MTK_MIU_BW: stock absent, built not set
-CONFIG_MTK_WIFI_CONTROL: stock absent, built not set
+
+# Host-compiler artifacts: the build machine's GCC decides these, not the kernel,
+# and they change no symbol checksum. They appear on a full host toolchain (CI) and
+# not on a minimal one (local sandbox). Only the plugin infrastructure flag is on;
+# no individual plugin (RANDSTRUCT, STRUCTLEAK, STACKLEAK, LATENT_ENTROPY) is, and
+# any of those would be unlisted and fail.
+CONFIG_GCC_PLUGINS: stock absent, built y
+CONFIG_PLUGIN_HOSTCC: stock "", built "g++"

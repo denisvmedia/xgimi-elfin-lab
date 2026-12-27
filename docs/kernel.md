@@ -40,9 +40,19 @@ The rebuilt kernel also gives 834 of 834. Of the 10138 exports that both kernels
 
 ## Differences from the stock config
 
-- The exFAT driver is missing (`EXFAT_FS`, `EXFAT_VIRTUAL_XATTR` and two related options). It is not in any of the sources.
-- `MP_CPUQOS`, which was off, no longer exists.
-- The TCL `mstar2` adds options that the stock config does not know. All of them are off.
+`tools/check_build.py` treats "absent" and "is not set" as the same (both off), then
+allows only the differences listed in `config/known-config-differences.txt`. Anything
+else fails, so a real regression such as `CONFIG_KCOV=y` or `CONFIG_RANDSTRUCT=y` is
+caught. After normalizing, the kernel config has exactly one real difference:
+
+- **The exFAT driver is missing** (`EXFAT_FS`, `EXFAT_VIRTUAL_XATTR`, `EXFAT_DEFAULT_IOCHARSET`,
+  `EXFAT_VIRTUAL_XATTR_SELINUX_LABEL`). It is not in any public source tree.
+
+Two more entries are allowed as host-compiler artifacts, not kernel changes:
+`CONFIG_GCC_PLUGINS` and `CONFIG_PLUGIN_HOSTCC` depend on the build machine's compiler
+and appear on a full toolchain (CI) but not on a minimal one. They enable only the
+plugin infrastructure; no individual plugin is selected, and any that were would be
+unlisted and fail.
 
 ## What the checksums do not show
 

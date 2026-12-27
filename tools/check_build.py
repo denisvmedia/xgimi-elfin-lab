@@ -22,19 +22,17 @@ checks.append(("Kernel release", release == RELEASE, release))
 checks.append(("Module version string", VERMAGIC in (OUT / "vmlinux").read_bytes(), VERMAGIC.decode().strip()))
 
 stock, built = options(TOP / "config/elfin-2.6.139.config"), options(OUT / ".config")
-# A few options are decided by the build host's compiler, not by the kernel, and
-# olddefconfig fills them from whatever machine runs the build. They change no
-# symbol checksum, so they are left out of the config comparison. GCC_PLUGIN* and
-# PLUGIN_HOSTCC probe the host C/C++ compiler for plugin support; KCOV* is gated
-# by a host-compiler capability test.
-HOST_OPT = ("CONFIG_GCC_PLUGIN", "CONFIG_PLUGIN_HOSTCC", "CONFIG_KCOV")
-is_host = lambda o: o.startswith(HOST_OPT)
+# "absent" and an explicit "is not set" both mean off, so they are not a difference.
+OFF = {None, "n", "not set"}
+norm = lambda v: "n" if v in OFF else v
 drift = sorted(f"{o}: stock {stock.get(o, 'absent')}, built {built.get(o, 'absent')}"
-               for o in stock.keys() | built.keys()
-               if stock.get(o) != built.get(o) and not is_host(o))
+               for o in stock.keys() | built.keys() if norm(stock.get(o)) != norm(built.get(o)))
 known = [l for l in text(TOP / "config/known-config-differences.txt").splitlines() if l and l[0] != "#"]
-new = sorted(set(drift) ^ set(known))
-checks.append(("Config", not new, f"{len(drift)} known differences" if not new else "unexpected: " + "; ".join(new)))
+# Fail only on a difference that is not in the allow-list. A listed difference that
+# does not occur on this host (e.g. the host-compiler ones on a minimal toolchain)
+# is fine, so the same list works locally and in CI.
+unexpected = sorted(set(drift) - set(known))
+checks.append(("Config", not unexpected, f"{len(drift)} allowed differences" if not unexpected else "unexpected: " + "; ".join(unexpected)))
 
 have = {f[1]: int(f[0], 16) & 0xffffffff for f in map(str.split, text(OUT / "Module.symvers").splitlines())}
 mods, bad = collections.defaultdict(lambda: [0, 0]), []
