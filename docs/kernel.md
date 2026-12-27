@@ -26,12 +26,13 @@ The results are in `work/out`: `arch/arm/boot/zImage`, `vmlinux` and `Module.sym
 
 ## Compare with the stock kernel
 
-`tools/check_build.py` needs nothing from the projector. It compares the build with `config/stock-required-crcs.tsv`, a list of the checksums that the stock modules use. With your own copy of the modules and the boot image you can check that list and compare everything:
+`tools/check_build.py` needs nothing from the projector. It compares the build with `config/stock-required-crcs.tsv`, a list of the checksums that the stock modules use. With the stock files you can check that list and compare everything:
 
 The stock kernel is built with `CONFIG_MODVERSIONS`. Every exported symbol has a checksum of its types, and a module loads only when all checksums that it uses are equal.
 
-    tools/stock_symvers.py boot.img stock/
-    tools/compat_report.py modules/ work/out/Module.symvers stock/Module.symvers report.md
+    tools/fetch_stock.py
+    tools/stock_symvers.py work/stock/boot.img work/stock/kernel
+    tools/compat_report.py work/stock/modules work/out/Module.symvers work/stock/kernel/Module.symvers report.md
 
 `stock_symvers.py` reads the checksums out of the stock boot image. As a check of the method, the stock modules compared with the stock kernel give 834 of 834.
 

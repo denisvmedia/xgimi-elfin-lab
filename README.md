@@ -34,10 +34,9 @@ Equal checksums do not prove that a kernel works. Do not flash anything from thi
 
 ## What is not here
 
-No stock modules, firmware or bootloader files. Take the modules from your own projector:
+No stock modules, firmware or bootloader files. This command reads the boot image and the 28 modules out of the official firmware on the XGIMI server and checks them. It downloads only the parts it needs:
 
-    adb shell ls /vendor/lib/modules
-    adb exec-out cat /vendor/lib/modules/NAME.ko > modules/NAME.ko
+    tools/fetch_stock.py
 
 The firmware is linked on the [XGIMI support page](https://us.xgimi.com/pages/elfin-support).
 
