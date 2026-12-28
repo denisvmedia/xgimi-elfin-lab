@@ -296,20 +296,42 @@ The native side checks out: `libxgimi.so` (SHA-256 `a10bc349…`) exports both `
 service `gmpf_main` lives at `/vendor/bin/gmpf_main` (running, per `init.svc.gmpf_main`); `shell`
 cannot read it (permission denied), so it has to be pulled from the firmware image, not the device.
 
-### The HDMI pins and the mux register are the open end
+### The mux register is known; the board pinout is not
 
-`Xgimi_CheckHdmiDbg` in the bootloader has one branch for model `AF111` and another for the rest, so
-`F131` does a different hardware operation. What that operation writes, and which HDMI pins it
-reaches, comes down to an M7632 (MStar) mux register. The stock kernel has the surrounding machinery
-— a "second UART mode" (`reg_sencond_uart_mode`, noted as conflicting with SDIO), `uart_rx_enable` /
-`uart_tx_enable` sysfs controls, and model-specific pad switching (the driver even has a comment
-`Do Not switch to 51 pad on nikon`) — but the exact register and the HDMI pin map are **not** in the
-public realme source. They are in XGIMI's own kernel additions or the MStar datasheet.
+**Confirmed: which register routes UART to HDMI.** It is documented in TCL's open MStar source
+(`TCLOpenSource/mt9221`, which is in this project's build tree as `src/tcl-mt9221`). In
+`drivers/misc/mtk_uart_misc.c`, `hdmi_to_uart_sysfs_store()` writes the `PM_MISC` block:
 
-So static analysis cannot finish the pinout on its own. The only pin data we have is the H3 forum
-result (HDMI 15/16/17 as RX/TX/GND), unconfirmed for the Elfin. Confirming it would need the MStar
-documentation, XGIMI, or probing the pins with HDMI Debug enabled — and enabling it needs root (see
-above). Reading UART on those pins with the mode off would only show normal DDC/I2C.
+```c
+#define PM_MISC_RIU        (RIU_VIRT_BASE + 0x5C00)   // RIU_VIRT_BASE = 0xFD000000
+#define PM_MISC_DBG_OW     (0x1E)
+#define PM_MISC_DBG_OW_EN  (0x1)
+#define PM_MISC_DBG_OW_VAL (0x10)
+// enable:  PM_MISC[0x1E] = PM_MISC_DBG_OW_EN | PM_MISC_DBG_OW_VAL
+```
+
+A separate disassembly of `Xgimi_CheckHdmiDbg` in our MBOOT matched this: same RIU base, same
+`PM_MISC` block and offset, same two bits. So the bootloader's `F131` branch writes this exact
+register to switch the console UART onto HDMI. The register's purpose is now independently
+established.
+
+**Not in the Android kernel.** The factory `boot.img`/`recovery.img` kernels have only the `PM_SLP`
+pad controls (`uart_rx_enable`, `uart_tx_enable`); they do **not** compile `hdmi_to_uart` or the
+`PM_MISC` block (the realme source stops before it). So there is no Android-side `hdmi2uart` sysfs on
+the Elfin — the switch is bootloader-only.
+
+**Still unknown: the physical pins on the XL03A board, and the logic level.** The register flips an
+internal mux; where that lands on the HDMI connector is a board-schematic question, not in the
+register. Cautions:
+
+- The H3 forum pinout (HDMI 15/16/17) is for a **different chip** (H3 is m7221, the Elfin is m7632),
+  so it does not transfer.
+- MStar GPIO id 358 does not map cleanly to a pin in the m7632 GPIO table.
+- Some MStar boards leave the UART-to-HDMI link unpopulated even though the silicon supports it, so
+  the retail XL03A may not route it at all.
+
+Resolving the pins needs the XL03A schematic, XGIMI, or probing with the mode enabled — and enabling
+it needs root. With the mode off, pins 15/16 carry normal DDC/I2C.
 
 ### Recovery: network parts are present, but nothing turns them on
 

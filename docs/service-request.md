@@ -27,10 +27,11 @@ My questions:
    reports a locked state and Android does not offer an "Allow OEM unlocking" switch, so I cannot
    unlock it myself.
 
-2. **Service debug access.** For service work, does XGIMI provide a documented debug interface for
-   this model, such as a UART console, and if so the connection details (connector, pinout, voltage,
-   baud rate) and any service cable or adapter part number? I would like to read boot logs for
-   diagnostics.
+2. **Service debug access.** Does the Elfin XL03A (firmware QX.2.6.139) expose read-only boot logs
+   through its external HDMI connector on retail units? If so, please share the supported service
+   procedure: the projector's TX and ground pin numbers on the HDMI connector, the logic voltage,
+   the serial settings (baud, format), and any service cable or adapter part number. I only want to
+   read boot logs for diagnostics.
 
 Thank you for your help.
 
