@@ -151,3 +151,101 @@ The realme device controller driver does not use a 5 V signal from the computer 
 - What is the voltage on the port in both modes, and during a start?
 - Does a computer see the projector on this port?
 - Does device mode also work in the bootloader?
+
+## Other service transports
+
+This section is a static read of the official 2.6.139 package and the running Android. All offsets
+below are inside the `MBOOT` payload. In our local copy the payload starts at `0x36000`, after an
+eMMC boot area; its SHA-256 is `96d642f4cfabebdf55ca3008afac073cb400ce41782b66b9f0fce0bff846f30c`.
+[`tools/verify_mboot.py`](../tools/verify_mboot.py) checks the hash and every offset below.
+
+### MBOOT fastboot transports (static)
+
+Verified by reading the bytes at these offsets:
+
+- `mstar_usb` at `0x3AA8EB`, `boot-bootloader` at `0x33BEC9`, `Enter into the fastboot mode` at
+  `0x3DA787`. The normal `boot-bootloader` path selects the USB transport.
+- A separate **UDP fastboot** path exists. `fastboot_port` defaults to **5554** (a `u32` at
+  `0x3EE9A0`). No way to select it from Android has been found, so treat network fastboot as
+  present in the bootloader but not reachable by a confirmed step.
+- The USB fastboot gadget descriptor at `0x43F534` is VID:PID `0bb4:0fff` (an Android/HTC-style
+  fastboot id). A host would see this id, not the Android adb id.
+
+### USB-Ethernet whitelist in MBOOT
+
+The bootloader's USB-Ethernet driver accepts only five old USB 2.0 10/100 chips. The table is five
+8-byte entries at `0x43F50C`:
+
+| VID:PID | Chip |
+|---|---|
+| `0bda:8150` | Realtek RTL8150 |
+| `07a6:8515` | ADMtek AN986 "Pegasus" |
+| `0b95:772a` | ASIX AX88772A |
+| `0b95:772b` | ASIX AX88772B |
+| `0b95:7720` | ASIX AX88772 |
+
+None of the adapters on hand match: the RTL8153 (`0bda:8153`) and RTL8156 (`0bda:8156`) USB adapters,
+and the hub's own RTL8152 (`0bda:8152`), are all newer Realtek parts. So a network-fastboot attempt
+over Ethernet would need one of the five chips above (an ASIX AX88772 is the easiest to buy), and even
+then it is unproven that MBOOT brings up the link and starts the UDP listener.
+
+### UART
+
+Correction to an earlier note: the running system uses **`ttyS0`**, not `ttyS2`.
+
+- Android runtime: `ro.boot.console=ttyS0`, and the logcat boot line shows `console=ttyS0,115200`.
+- The official install script and both device trees (boot and recovery) set
+  `console=ttyS0,115200`. The boot cmdline also carries `ip=dhcp`, but see the recovery note below.
+- `ttyS2,115200n8` appears only as a compiled-in string inside MBOOT. Which physical UART the
+  bootloader itself drives is not established.
+
+The signal level is **not measured**. It could be 3.3 V or 1.8 V. Measure before connecting an
+adapter. UART is still the most promising service path, but it needs opening the case and finding
+the pads; the board photos are in the FCC filing (see below).
+
+### Recovery: network parts are present, but nothing turns them on
+
+Correction to an earlier note that said recovery had "no network stack." That was wrong. From the
+recovery image (SHA-256 `62d6c593b…`), kernel config read out of `IKCONFIG`:
+
+- `CONFIG_NET=y`, `CONFIG_INET=y`, `CONFIG_IPV6=y`, `CONFIG_PACKET=y`.
+- USB-Ethernet drivers built in: `CONFIG_USB_USBNET=y`, `CONFIG_USB_RTL8152=y` (covers RTL8152/8153),
+  `CONFIG_USB_NET_AX8817X=y`. Wi-Fi stack present as modules: `CONFIG_CFG80211=m`, `CONFIG_MAC80211=m`.
+- `CONFIG_IP_PNP is not set`, so the `ip=dhcp` on the cmdline does nothing on its own.
+
+The recovery ramdisk also has network tools as toybox links: `ifconfig`, `netstat`, `nc`, `netcat`,
+`microcom`, plus `insmod`/`modprobe`.
+
+What is still **not** there is anything that brings a network up by itself:
+
+- No interface config, DHCP client, or `wpa_supplicant` step in `init.rc` / `init.recovery.m7632.rc`.
+- `adbd` and `fastbootd` are both `disabled`, and `adbd` only auto-starts under
+  `on fs && property:ro.debuggable=1`. The build has `ro.debuggable=0`, so it does not start.
+- `service.adb.tcp.port=5555` and `persist.adb.tcp.port=5555` are present but inert without adbd.
+- The only adbd/fastbootd transport wired here is USB (FunctionFS, `/dev/usb-ffs/fastboot`).
+
+So recovery has the drivers, the IP stack and the tools, but no automatic network and no network adb.
+Using any of it would need a shell inside recovery first, which is the missing piece. Do not write
+recovery off; there is no confirmed way in over the network yet.
+
+### SoC naming
+
+Three names refer to the same chip and can coexist:
+
+- **MT9629** — the physical die marking (reported from FCC internal photo 6; not independently checked
+  here, since `fccid.io` blocks automated downloads).
+- **M7632** — the platform name in the kernel config and `init.recovery.m7632.rc`.
+- **MT9612** — the tag in XGIMI's build paths.
+
+T31 is MediaTek's product family for this line, so it is not ruled out.
+
+### FCC filing (board photos)
+
+The internal photos and even a schematics exhibit are listed for FCC ID **2AFENXL03A**. `fccid.io`
+serves the listing but blocks automated file downloads, so open these in a browser:
+
+- Internal photos: <https://fccid.io/2AFENXL03A/Internal-Photos/Internal-Photos-5377897>
+- External photos: <https://fccid.io/2AFENXL03A/External-Photos/External-Photos-5377896>
+
+The schematics and block-diagram exhibits are listed without a download link, which usually means
+they are under a confidentiality request.
