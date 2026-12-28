@@ -1,9 +1,12 @@
 # Updating the Elfin to Android 11 (firmware 3.x)
 
-This is a read-only analysis of whether the XGIMI Elfin XL03A can move from its 2.6.139 (Android 10)
-firmware to the 3.x (Android 11) branch. **Nothing was flashed.** The conclusion is that it looks
-feasible and appears to be the designed path, but there are real risks and it is not proven safe end
-to end. Do not flash on the strength of this document alone.
+This analyzes whether the XGIMI Elfin XL03A can move from its 2.6.139 (Android 10) firmware to the 3.x
+(Android 11) branch — and then it was done. On 2026-12-28 the unit was flashed with the multi-model
+3.22.314 package and **it worked**: the projector boots Android 11, keeps its Elfin identity, and its
+factory calibration survived byte-for-byte. The analysis below was the preparation; the
+"[Outcome](#outcome--flashed-and-verified-on-the-unit-2026-12-28)" section records what actually
+happened. The design-level conclusion held up end to end, but note this is a cross-model package that
+XGIMI does not officially support — it is not risk-free, and a bad flash can brick the unit.
 
 ## The short version
 
@@ -18,6 +21,48 @@ to end. Do not flash on the strength of this document alone.
   its identity because the per-device `eeprom` partition is not overwritten.
 - A separate low-level comparison of the two packages found **no obvious hardware incompatibility**
   with the Elfin in the early boot, DDR and eMMC init, but it is not a safety guarantee.
+
+## Outcome — flashed and verified on the unit (2026-12-28)
+
+The owner flashed the unit and it succeeded. Method: the 3.22.314 package was written to a FAT32 USB
+stick **renamed to `XGIMI_XGIMIGALILEO_XL03A.bin`** (the `UpdateBinName` the Elfin bootloader looks
+for), then the forced USB upgrade (hold the power button at boot). The install ran, `userdata` was
+wiped, and the projector booted Android 11.
+
+Verified live over ADB after the update:
+
+| Property | Before (2.6.139) | After |
+|---|---|---|
+| `ro.build.display.id` | `QX.2.6.139` | **`RT.3.22.314`** |
+| `ro.build.version.release` | 10 | **11** (SDK 30) |
+| `ro.build.version.security_patch` | 2022-09-05 | **2024-11-01** |
+| kernel | 4.19.79+ | **4.19.195+** |
+| `com.xgimi.upgrade` app | absent | **present** |
+| `ro.boot.xgimi.modelname` | F131 | **F131** (unchanged) |
+| `ro.oem.key1` | ATV00100021ZL01 | **ATV00100021ZL01** (unchanged) |
+| `ro.product.model` | XK03H | XK03H (unchanged — package base name) |
+
+So MBOOT/secure-boot **accepted** the package, DDR trained, the device boots, and the **Elfin identity
+is preserved** (`F131` + `ZL01` OEM key) even though the package is nominally the HORIZON Pro's.
+
+**Factory calibration survived byte-for-byte.** The 11 autofocus coefficients read from the live log
+after the update are identical to the pre-update backup:
+
+```
+109.779999  104.620003  566.520020  107.830002  591.190002  368.269989
+90.589996   368.679993  100.000000  8.000000    504.000000
+```
+
+This confirms the `@xgimi_skip` analysis end to end: the per-unit data in `xgimicri` is untouched by
+the update. Keystone/geometry calibration also loads normally (`m_prjKeyStonePt` corners present).
+
+Notes from the live run:
+- `userdata` is wiped, so ADB network debugging resets to off and must be re-enabled, and the DHCP IP
+  changed. Re-authorize ADB on the new boot (check "always allow").
+- Auto-keystone accuracy was mediocre on this unit **before and after** — a pre-existing algorithm
+  limitation, not something the update changed (same preserved calibration).
+- A verified rollback stick (stock 2.6.139, `72ae2e7d…`, matching this unit's vbmeta digest) was kept
+  ready but **not needed**. The 3.22.314 → 2.6.139 downgrade was therefore not exercised.
 
 ## What was checked, and how
 
@@ -184,17 +229,23 @@ coefficients, which the firmware logs when autofocus runs (captured once:
 is not required for the update to preserve calibration — the MBOOT policy does that — but a full
 export/restore of `xgimicri` is not possible without root.
 
-## Why this is not a green light
+## Risks weighed before the flash (and how they turned out)
+
+This was the pre-flash risk assessment. The flash on 2026-12-28 succeeded (see
+[Outcome](#outcome--flashed-and-verified-on-the-unit-2026-12-28)), so the resolved items are marked.
 
 - **MBOOT is rewritten** (a bootloader update). Secure boot must accept the new MBOOT. The package is
   XGIMI-signed with platform keys and should pass, but a failed MBOOT write is a hard brick.
+  **→ Resolved: the unit booted, so secure boot accepted the new MBOOT.**
 - **`Xgimi_MultiModel_Check` was not traced instruction by instruction.** The content-based argument
   (F131 profile present, same mechanism that already serves the Elfin at 2.6.139) is strong but is
-  inference, not a line-level proof.
+  inference, not a line-level proof. **→ Resolved: the single-`.bin` install proceeded and the unit
+  kept its `F131` identity.**
 - **`factory_a` is rewritten.** Per-unit calibration lives in the preserved `xgimicri` partition, not
   here (see "Factory calibration across the update"), so this is a smaller risk than it first looked.
   It still matters only if something unit-specific lives *only* in `factory_a`; the distributed images
   hold just `factory_clt`/`factory_svc` there, and a live unit's `factory_a` was not read (needs root).
+  **→ Resolved in practice: autofocus calibration came back byte-identical and the image works.**
 - **The file is named for the HORIZON Pro.** No Elfin-named (`XGIMI_XGIMIGALILEO_XL03A.bin`) 3.x
   image was located. The content is multi-model, but XGIMI officially warns against cross-model files.
 - **`userdata` is wiped** on install. A downgrade back to 2.6.139 is **not** blocked by AVB rollback:
@@ -253,10 +304,17 @@ check compares the package's build timestamp against the unit's factory-provisio
 
 ## Open items
 
+Resolved by the live flash (2026-12-28):
+- ~~Confirm the 3.x MBOOT's secure-boot acceptance on this unit.~~ **Done — it booted.**
+- ~~Confirm nothing unit-critical lives only in `factory_a`.~~ **Done in practice — calibration preserved,
+  image works.**
+
+Still open:
 1. Find an Elfin-named 3.22.314 / 3.24.327 image (truly official for XL03A), or get XGIMI to confirm.
-2. Confirm the 3.x MBOOT's secure-boot acceptance on this unit (same keys across the platform?).
-3. Confirm nothing unit-critical lives only in `factory_a`.
-4. Whether a normal OTA path from 2.6.139 to 3.x is offered for the Elfin at all (Google GMS handles
+2. Whether a normal OTA path from 2.6.139 to 3.x is offered for the Elfin at all (Google GMS handles
    the OTA; XGIMI may simply not have published it for the Elfin's OEM key).
-5. Read the unit's `FactoryFirmwareTime` value (needs root or the factory menu) to confirm the
-   `bin_time_check` downgrade gate would pass, instead of relying on the estimate above.
+3. Read the unit's `FactoryFirmwareTime` value (needs root or the factory menu) to confirm the
+   `bin_time_check` downgrade gate would pass — now relevant only if a **downgrade** back to 2.6.139 is
+   ever attempted (the update itself is done).
+4. Later `3.24.327` (and newer) updates: whether they arrive as a normal OTA now that the unit is on the
+   3.x branch, or still need the manual package.
