@@ -202,8 +202,39 @@ Correction to an earlier note: the running system uses **`ttyS0`**, not `ttyS2`.
   bootloader itself drives is not established.
 
 The signal level is **not measured**. It could be 3.3 V or 1.8 V. Measure before connecting an
-adapter. UART is still the most promising service path, but it needs opening the case and finding
-the pads; the board photos are in the FCC filing (see below).
+adapter. UART is the most promising service path. Opening the case and finding the pads is one way
+in (board photos are in the FCC filing, see below), but there may be a way that needs no opening:
+see UART over HDMI next.
+
+### UART over HDMI (`uart2hdmi`)
+
+The bootloader can route its console UART onto an HDMI connector. These strings are in our MBOOT at
+`0x40FFC5`:
+
+- `uart2hdmi`, `Switching UART to HDMI!!!`, `Switching UART to console!!!`.
+- The switch is driven by flags that `console_init_r` reads: `force_hdmidebug`, `xgimi_hdmidebug`,
+  `hdmidebug`, `UARTOnOff`/`uartOnOff`, `forceDbg`, `hdmiDbg`. The string `setenv UARTOnOff on` is
+  also present.
+
+So the bootloader has a built-in "console on HDMI" mode. This matters because it could give access to
+the bootloader prompt **without opening the case**.
+
+A Chinese forum ([touying.com](https://www.touying.com/archiver/tid-50254.html)) documents the same
+thing on the sister model XGIMI H3 (2022):
+
+- Turn it on in a menu: System Info page, long-press the remote's down key to reach factory test
+  mode, set **"UART to HDMI" = ON**. (Not confirmed to exist in this exact form on the Elfin
+  2.6.139 menu; the post notes XGIMI changed these menus between firmware versions.)
+- Hardware: a USB-serial adapter (CH340/CH341) in serial mode, plus a home-made HDMI plug breakout
+  and wires. Cross TX and RX: projector HDMI `GND -> GND`, HDMI `TXD -> adapter RXD`,
+  HDMI `RXD -> adapter TXD`.
+- Use the HDMI port closest to the USB port.
+- In a serial terminal press Ctrl+C to get the debug prompt. Baud is almost certainly 115200
+  (`console=ttyS2,115200n8` in MBOOT).
+
+Not established for the Elfin: which HDMI pins carry TX/RX/GND, the signal voltage (3.3 V or 1.8 V,
+so a 5 V CH340 could damage it), and whether the menu toggle is in the same place. The exact pinout
+and level must be checked before wiring anything.
 
 ### Recovery: network parts are present, but nothing turns them on
 
@@ -290,10 +321,16 @@ Photos" exhibit, not in these reports; that exhibit would show the cable in the 
 Correcting an earlier guess: the laptop was driving the projector, so this is not a plain host-mode
 test of the USB-A port. It is the opposite direction, and a useful lead.
 
-The "Test Setup Photos" exhibit confirms the physical link. In the conducted-emission photo, a cable
-runs from the rear/side I/O area of the projector to the Lenovo laptop, with a metal inline USB
-connector (a coupler, or two plugs joined) partway along the table. This matches the 150 cm USB cable
-in the support-units table. The photo resolution is too low to read the exact port or to tell an
-A-to-A cable from an adapter, and no ferrite is visible. It does show that a cable-to-laptop link in
-this direction was set up and worked, which is the strongest sign so far that a host can talk to the
-projector over its USB port.
+The "Test Setup Photos" exhibit shows a cable running from the projector's I/O area to the Lenovo
+laptop, matching the 150 cm USB cable in the support-units table. Partway along the table there is a
+small object with a bright point and a dark rectangular body. An earlier draft called this a metal
+USB coupler; that was over-read. At this resolution it could equally be an active adapter with an LED
+(for example a USB-serial adapter). The following are **not** proven from the photos or the report:
+
+- that the cable used the external USB-A port (it could be another connector),
+- the cable type (A-to-A, or through an adapter),
+- that the projector was in USB device mode, or that the link was adb.
+
+What is solid: a laptop was connected to the projector by cable and drove it with `QATool_Dbg`. That
+a host can talk to the projector over some wired port in this direction is a useful lead, but the
+transport and the port are still open questions.
