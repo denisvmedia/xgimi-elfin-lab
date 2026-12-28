@@ -104,10 +104,22 @@ BluetoothDeviceName = "XGIMI Elfin"
 ```
 
 The package declares support for `XGIMI Elfin`, `AURA`, `AURA PRO`, `Halo+`, `NEW Halo`, `HORIZON`,
-`HORIZON PRO`, and `HORIZON Ultra`. The owner's deeper comparison found 99 of 111 `F131` config files
-identical to 2.6.139; the 12 that changed cover DLP/brightness, autofocus selection, audio, HDMI
-EDID, the boot logo and system config — i.e., XGIMI updated the Elfin profile for Android 11. The
-`3.x` branch also adds an app `com.xgimi.upgrade` that is absent in 2.6.139.
+`HORIZON PRO`, and `HORIZON Ultra`. The `F131` profile has 111 files; **99 are byte-identical** to
+2.6.139 and **12 changed** (none added or removed). Extracted from both full images and diffed, the
+12 are:
+
+| File | 2.6.139 → 3.22.314 | What it is |
+|---|---|---|
+| `dlp/dlp.ini` | 4459 → 6176 B | DLP / brightness |
+| `xlab/Autofocus.ini` | 6853 → 8341 B | autofocus |
+| `audio/aq/sound.ini` | 5408 → 5998 B | audio tuning |
+| `tv/edid14_1..3.bin`, `tv/edid20_1..3.bin` | 256 → 256 B each | HDMI EDID (6 files) |
+| `logo/boot0.jpg` | 45346 → 69694 B | boot logo |
+| `env/CustomerEnvTbl.xml` | 5226 → 5393 B | customer env |
+| `system.ini` | 3823 → 3990 B | system config (e.g. `mcu_bus_type`) |
+
+So XGIMI did update the Elfin profile for Android 11. The `3.x` branch also adds an app
+`com.xgimi.upgrade` that is absent in 2.6.139.
 
 ## Version jump
 
@@ -119,7 +131,16 @@ EDID, the boot logo and system config — i.e., XGIMI updated the Elfin profile 
 | Security patch | 2022-09 | 2024-11 | 2026-05 |
 
 The `3.24.327` figures come from owner reports; that image was not obtained. `3.22.314` is the newest
-image actually analyzed.
+image actually analyzed. Its kernel is `Linux version 4.19.195+ … #1 SMP PREEMPT Thu Dec 26 20:02:32
+HKT 2024`.
+
+### Independently reproduced
+
+The full `3.22.314` image was downloaded (SHA-256
+`60afa45761ca7c1667c9673595e694f3d715009530714c7800e2903781298c67`) and the above was reproduced from
+it, not just read over the wire: the early-payload and MBOOT hashes match, the DRAM/eMMC comparison
+script prints the same tables and the single `C8 → 48` bit change, `factory_a` in both images holds
+only `factory_clt`/`factory_svc`, and the `F131` 111-file diff is as tabled above.
 
 ## Why this is not a green light
 
