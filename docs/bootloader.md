@@ -44,19 +44,22 @@ Not confirmed yet: the value `get_unlock_ability` actually returns on this unit.
 `verifiedbootstate=green` cosmetic and let a Magisk-patched boot.img run without unlocking. The
 firmware evidence now points the other way:
 
-- The running kernel cmdline has **`SECURITY=ON`** (plus `efuse`), which is the MStar secure-boot
-  switch.
-- MBOOT carries a full RSA + eFuse chain: `authenticate android's boot and recover image`,
-  `authenticate the kernel image`, `Error: RSA Authentication Fail!!`, `Hash check failed.`,
-  `Customer KeyBank is valid`, `AES ... by Efuse key`, `MDrv_SYS_GetEfuseDid`. The build path is
-  `.../bootable/bootloader/mboot-mtk/mboot` (MT9612).
-- `setenv verify n` is the legacy U-Boot image CRC flag. It is separate from this RSA/eFuse
-  authentication, so it does not turn secure boot off.
+- The running kernel cmdline has **`SECURITY=ON`**, the MStar secure-boot switch. (An earlier draft
+  also said `efuse` was in the cmdline. That was a false grep match against `REFUSED` in a logcat
+  line; `efuse` is **not** in the cmdline. Corrected.)
+- MBOOT contains secure-boot / RSA code, seen as strings: `authenticate android's boot and recover
+  image`, `authenticate the kernel image`, `Error: RSA Authentication Fail!!`, `Hash check failed.`,
+  `Customer KeyBank is valid`, `AES ... by Efuse key`, `MDrv_SYS_GetEfuseDid`. Build path
+  `.../bootable/bootloader/mboot-mtk/mboot` (MT9612). These strings show the machinery exists; they
+  do **not** prove it is provisioned and enforced on this unit, or that the boot-image RSA key lives
+  in eFuse.
+- `setenv verify n` is the legacy U-Boot image CRC flag, separate from this RSA authentication, so
+  it does not by itself turn secure boot off.
 
-So a modified boot image would most likely fail RSA authentication and not boot. This is not a
-100% proof (the exact condition that gates `authenticate` is not traced), but the weight of evidence
-is against a simple Magisk-patched-boot route on this locked unit. No Elfin-specific report of such a
-root was found.
+So a modified boot image may well fail authentication and not boot, but that is **not proven**: the
+condition that gates `authenticate`, and whether it runs for the normal boot path, were not traced.
+The weight of evidence leans against a simple Magisk-patched-boot route on this locked unit, but it
+is a lean, not a certainty. No Elfin-specific report of such a root was found either way.
 
 ### 3. Is a repacked firmware `.bin` accepted over the USB upgrade?
 **Unknown.** The USB upgrade (long-press power, file on a FAT32 stick) checks a
@@ -265,9 +268,31 @@ Elfin.
 - The current HDMI-Debug state is not readable from an adb `shell` (no property, `getHdmiDebug` goes
   through the system factory service). The MBOOT default for `xgimi_hdmidebug` is `false`.
 
-So the hardware path exists, but on this unit there is no stock-UI route to switch it on. Turning it
-on would need a hidden in-app navigation to `SecondMenuActivity` (not yet found), the MediaTek factory
-service, or writing the bootloader flag — each needs system or root access, not just a menu tap.
+So the hardware path exists, but on this unit there is no stock-UI route to switch it on. Decompiling
+the app with jadx settles it:
+
+- `SecondMenuActivity` is referenced by no other class. Nothing in the app starts it, and it is not
+  exported, so it cannot be reached from the stock UI or by an adb `am start` from `shell`.
+- The only exported entry, `MainFactoryMenuActivity` (action `com.xgimi.action.factoryMenu`), starts
+  `MainFragmentActivity`, which is the JSON menu without HDMI Debug.
+
+So `addHdmiDebugItem()` never runs on this build. Turning HDMI Debug on would need the MediaTek
+factory service or writing the bootloader flag directly — both need system or root access.
+
+Two more notes from the decompiled handler, which match a separate native-library analysis:
+
+- Turning HDMI Debug **on** sets both the HDMI-debug flag and `UARTOnOff=on`
+  (`setHdmiDebugState(true)` then `setUartOnOff("on")`). Turning it **off** calls only
+  `setHdmiDebugState(false)` and never `setUartOnOff("off")`, so the UART enable is **not** cleared.
+  The toggle is not cleanly reversible from the app.
+- The model gate is in the bootloader, not the app: `MBOOT` has `Xgimi_CheckHdmiDbg`, which reads
+  `xgimi_hdmidebug`, `force_hdmidebug` and `XgimiModelName`, prints `hdmiDbg is open/close`, and runs
+  just before `fan_control 1`. It has a special branch for model `AF111`; this unit is `F131`, which
+  takes the other branch. Whether the `F131` branch actually routes the UART onto HDMI pins is not
+  traced yet.
+
+The native side checks out: `libxgimi.so` (SHA-256 `a10bc349…`) exports both `HDMIDebugEnable` and
+`EnableUart` as separate operations, with `Msrv_DataBase_Manage_Mtk` doing `setEnv`/`saveEnv`.
 
 ### Recovery: network parts are present, but nothing turns them on
 
