@@ -1,10 +1,11 @@
 # Request to XGIMI: developer unlock and service UART
 
-A draft letter to XGIMI support. It asks three things: a developer unlock for the bootloader, the
-GPL kernel source (see also [gpl-request.md](gpl-request.md)), and whether a service UART cable
-exists for this model. It has **not** been sent. Check the address before sending: an EU support
-address seen online is `service-eu@xgimi.com`, but confirm it on XGIMI's own contact page. Keep
-serial numbers and other personal data out of the message.
+A draft letter to XGIMI support. It has **not** been sent. This is the second of two separate
+letters; the first, for the GPL kernel source, is [gpl-request.md](gpl-request.md). Keep the two
+requests apart so each is easy to answer.
+
+The EU support address `service-eu@xgimi.com` is listed on XGIMI's own contact page. Confirm it
+before sending, and keep serial numbers and other personal data out of the message.
 
 **Subject:** XGIMI Elfin XL03A: developer bootloader unlock and service debug access
 
@@ -15,7 +16,7 @@ I would like to ask about developer access.
 
 Device and firmware:
 
-- Product: XGIMI Elfin, model XL03A (system model XK03H, device xgimigalileo)
+- Product: XGIMI Elfin, model XL03A (device `xgimigalileo`)
 - Firmware: 2.6.139 (QX), Android 10
 - Platform: MediaTek/MStar MT9612 (die marked MT9629), platform name M7632
 
@@ -26,16 +27,12 @@ My questions:
    reports a locked state and Android does not offer an "Allow OEM unlocking" switch, so I cannot
    unlock it myself.
 
-2. **Kernel source (GPLv2).** The firmware runs the Linux kernel, which is under the GPLv2. Please
-   point me to the complete corresponding source for the 2.6.139 build, or tell me how to request it.
-
-3. **Service debug access.** For service work, does XGIMI provide a documented debug interface for
+2. **Service debug access.** For service work, does XGIMI provide a documented debug interface for
    this model, such as a UART console, and if so the connection details (connector, pinout, voltage,
    baud rate) and any service cable or adapter part number? I would like to read boot logs for
    diagnostics.
 
-I understand that unlocking may void the warranty, and I accept that for my own unit. Thank you for
-your help.
+Thank you for your help.
 
 Kind regards,
 

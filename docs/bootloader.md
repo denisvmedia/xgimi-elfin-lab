@@ -292,7 +292,24 @@ Two more notes from the decompiled handler, which match a separate native-librar
   traced yet.
 
 The native side checks out: `libxgimi.so` (SHA-256 `a10bc349…`) exports both `HDMIDebugEnable` and
-`EnableUart` as separate operations, with `Msrv_DataBase_Manage_Mtk` doing `setEnv`/`saveEnv`.
+`EnableUart` as separate operations, with `Msrv_DataBase_Manage_Mtk` doing `setEnv`/`saveEnv`. The
+service `gmpf_main` lives at `/vendor/bin/gmpf_main` (running, per `init.svc.gmpf_main`); `shell`
+cannot read it (permission denied), so it has to be pulled from the firmware image, not the device.
+
+### The HDMI pins and the mux register are the open end
+
+`Xgimi_CheckHdmiDbg` in the bootloader has one branch for model `AF111` and another for the rest, so
+`F131` does a different hardware operation. What that operation writes, and which HDMI pins it
+reaches, comes down to an M7632 (MStar) mux register. The stock kernel has the surrounding machinery
+— a "second UART mode" (`reg_sencond_uart_mode`, noted as conflicting with SDIO), `uart_rx_enable` /
+`uart_tx_enable` sysfs controls, and model-specific pad switching (the driver even has a comment
+`Do Not switch to 51 pad on nikon`) — but the exact register and the HDMI pin map are **not** in the
+public realme source. They are in XGIMI's own kernel additions or the MStar datasheet.
+
+So static analysis cannot finish the pinout on its own. The only pin data we have is the H3 forum
+result (HDMI 15/16/17 as RX/TX/GND), unconfirmed for the Elfin. Confirming it would need the MStar
+documentation, XGIMI, or probing the pins with HDMI Debug enabled — and enabling it needs root (see
+above). Reading UART on those pins with the mode off would only show normal DDC/I2C.
 
 ### Recovery: network parts are present, but nothing turns them on
 
