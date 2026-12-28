@@ -62,10 +62,13 @@ The weight of evidence leans against a simple Magisk-patched-boot route on this 
 is a lean, not a certainty. No Elfin-specific report of such a root was found either way.
 
 ### 3. Is a repacked firmware `.bin` accepted over the USB upgrade?
-**Unknown.** The USB upgrade (long-press power, file on a FAT32 stick) checks a
-`Full Usb Upgrade Bin CRC_value`. Whether it also checks a signature beyond the CRC decides
-whether a `.bin` with a modified boot partition installs. The community `mstar-bin-tool` fork
-repacks these images; checking whether its output installs would answer this.
+**Partly answered.** The USB upgrade checks a `Full Usb Upgrade Bin CRC_value`, and the bootloader
+also runs a model check, `Xgimi_MultiModel_Check`, that reads the unit's stored model name and
+refuses a package that does not support it. The official packages are **multi-model** (one `.bin` for
+the whole `kenai` platform, carrying every model's profile), which is how one file serves the Elfin,
+HORIZON, HORIZON Pro and the rest. A repacked image would still face secure-boot (RSA) on the signed
+partitions. See [android11-update.md](android11-update.md) for the full analysis, including the
+finding that the Android 11 `3.22.314` package carries a complete Elfin (`F131`) profile.
 
 ### 4. How do you enter fastboot, physically?
 **Unknown.** `adb reboot bootloader` is the likely way in. The external port
