@@ -289,3 +289,11 @@ Photos" exhibit, not in these reports; that exhibit would show the cable in the 
 
 Correcting an earlier guess: the laptop was driving the projector, so this is not a plain host-mode
 test of the USB-A port. It is the opposite direction, and a useful lead.
+
+The "Test Setup Photos" exhibit confirms the physical link. In the conducted-emission photo, a cable
+runs from the rear/side I/O area of the projector to the Lenovo laptop, with a metal inline USB
+connector (a coupler, or two plugs joined) partway along the table. This matches the 150 cm USB cable
+in the support-units table. The photo resolution is too low to read the exact port or to tell an
+A-to-A cable from an adapter, and no ferrite is visible. It does show that a cable-to-laptop link in
+this direction was set up and worked, which is the strongest sign so far that a host can talk to the
+projector over its USB port.
