@@ -234,7 +234,29 @@ thing on the sister model XGIMI H3 (2022):
 
 Not established for the Elfin: which HDMI pins carry TX/RX/GND, the signal voltage (3.3 V or 1.8 V,
 so a 5 V CH340 could damage it), and whether the menu toggle is in the same place. The exact pinout
-and level must be checked before wiring anything.
+and level must be checked before wiring anything. The H3 post uses the DDC/I2C pins: HDMI pin 15
+(SCL) as RX, pin 16 (SDA) as TX, pin 17 as GND, pin 18 (+5 V) left unconnected. Unconfirmed on the
+Elfin.
+
+**The toggle is not in this model's factory menu.** Checked in the factory app on the unit
+(`com.xgimi.minitvfactory`, version 2.0.0.35, code 20220705):
+
+- The "HDMI Debug" item is built in code by `SecondMenuActivity.addHdmiDebugItem()`, which calls the
+  MediaTek factory HAL (`set_uart_pipe_mode`, `set_factory_uart_onoff`) and a GPIO mux
+  (`GENERIC_GPIO_HDMI_DEBUG`), and persists `xgimi_hdmidebug`.
+- The factory menu for this model (`atv_kenai_wwzl01`, F131) is JSON-driven
+  (`assets/config/mtk9612/atv_kenai_wwzl01.json`): 63 items across 2 pages. None is HDMI Debug or
+  UART. No item navigates to `SecondMenuActivity`.
+- `MainFactoryMenuActivity` is the only exported entry (actions `android.intent.action.MAIN` and
+  `com.xgimi.action.factoryMenu`); it opens the JSON menu. `SecondMenuActivity` is not exported and
+  has no intent filter, so it is not launchable from outside the app, and nothing in this model's
+  flow reaches it.
+- The current HDMI-Debug state is not readable from an adb `shell` (no property, `getHdmiDebug` goes
+  through the system factory service). The MBOOT default for `xgimi_hdmidebug` is `false`.
+
+So the hardware path exists, but on this unit there is no stock-UI route to switch it on. Turning it
+on would need a hidden in-app navigation to `SecondMenuActivity` (not yet found), the MediaTek factory
+service, or writing the bootloader flag — each needs system or root access, not just a menu tap.
 
 ### Recovery: network parts are present, but nothing turns them on
 
