@@ -80,8 +80,12 @@ A separate static comparison of the 2.6.139 and 3.22.314 packages (reproducible 
   HORIZON 2.6.139 and HORIZON Pro 2.6.139 — strong evidence of one shared hardware platform. In
   3.22.314 it changed (newer), with the differences below.
 - **DRAM/MIU tables.** 34 of 38 tables are byte-identical; the four shared tables each flip **one bit**
-  in one entry (`C8 → 48`), and a new hardware selector code `0x5C` adds four tables. The meaning of
-  that bit could not be established — an **unresolved risk** for the specific DRAM on the Elfin board.
+  in one entry (`C8 → 48`), and a new hardware selector code `0x5C` (Winbond, 2 GiB) adds four tables.
+  That bit is now **identified**: it is bit 15 of the MIU DTOP register at RIU `0x101230` / `0x100630`,
+  named `reg_rw_switch_en` in the public MStar M7632 bootloader source (read/write switch of the
+  memory controller). It is **not** a voltage, clock or size selector. The change is stock platform
+  code, not an Elfin-specific tweak: see the DDR cross-check below. This removes it as a distinct risk,
+  though static tracing still does not prove the memory training physically passes on the Elfin's RAM.
 - **eMMC init.** Near-identical; only PC-relative literal relocations differ.
 - **Optics.** `F131` keeps `DlpType=4` → the TI3437 driver, present and used in both MBOOTs; DLP
   ready/power GPIO indices unchanged (PWM brightness params changed).
@@ -142,6 +146,44 @@ it, not just read over the wire: the early-payload and MBOOT hashes match, the D
 script prints the same tables and the single `C8 → 48` bit change, `factory_a` in both images holds
 only `factory_clt`/`factory_svc`, and the `F131` 111-file diff is as tabled above.
 
+### DDR init matches public MStar source (confirmed)
+
+A separate static ARM trace of the early payloads in both images (reproducible with
+`elfin_ddr_path.py`, stdlib only) was run against the public MStar M7632 bootloader headers from
+`Amazon-OSS-Kernels/android_kernel_mstar_t31` (all eight header files pinned by SHA-256 and fetched
+from two revisions). It confirms:
+
+- **14 of 14 old selector paths** (7 hardware codes × cold-boot/STR-resume) reach the two paired MIU
+  stores in both images. `MemTotal = 1840136 KiB` from the Elfin's `arc.zip` is consistent only with
+  selectors `0x5A` / `0x58` (2 GiB).
+- The `C8 → 48` flip is exactly the `reg_rw_switch_en` bit. In 2.6.139 the DQS code sets the bit back
+  after training; in 3.22.314 that restore is removed, matching an `#if 0` block in the public source.
+- **Table bytes match the public source exactly**: the earlier revision (no Winbond) is **38/38**
+  tables identical to 2.6.139 after normalizing that one bit; the newer revision is **42/42 tables,
+  1037/1037 records** identical to 3.22.314, including the four added `0x5C` (Winbond) tables.
+
+So the DDR init in the Android 11 build is unmodified stock MediaTek/MStar platform code; the one bit
+that earlier looked unexplained is a deliberate upstream change, independent of the Winbond addition.
+
+### Factory calibration across the update
+
+Per-unit calibration (autofocus, optics, auto-keystone, ToF, white balance, g-sensor) lives in the
+`xgimicri` partition (`mmcblk0p3`, 10 MiB, owner `system:drmrpc`), **not** in `factory_a`. The USB
+script does not rewrite `xgimicri`, and the 3.22.314 MBOOT's reset policy marks these keys
+`@xgimi_skip`, so they are preserved on update rather than reset. This was verified on the real
+firmware bytes with `check_policy.py`: 2.6.139 → 107 keys (45 white-balance), 3.22.314 → 207 keys
+(85 white-balance), every factory-calibration key `@xgimi_skip`, the old 45 WB keys a subset of the
+new 85, and **no key dropped**. User-set geometry/zoom/color-temperature are reset by design.
+
+Reading those values off a live unit for a backup is a different matter and **needs root**. On the
+owner's unit (read-only ADB, firmware 2.6.139) the `xgimicri` block, the `XgimiDataBase.db` files and
+`trapezoidcorrect_points_offset.ini` are all `permission denied`, and `/system/bin/gmpfUnit`
+segfaults on every `get` command. The only factory numbers readable without root are the 11 autofocus
+coefficients, which the firmware logs when autofocus runs (captured once:
+`109.78, 104.62, 566.52, 107.83, 591.19, 368.27, 90.59, 368.68, 100.0, 8.0, 504.0`). A values backup
+is not required for the update to preserve calibration — the MBOOT policy does that — but a full
+export/restore of `xgimicri` is not possible without root.
+
 ## Why this is not a green light
 
 - **MBOOT is rewritten** (a bootloader update). Secure boot must accept the new MBOOT. The package is
@@ -149,15 +191,44 @@ only `factory_clt`/`factory_svc`, and the `F131` 111-file diff is as tabled abov
 - **`Xgimi_MultiModel_Check` was not traced instruction by instruction.** The content-based argument
   (F131 profile present, same mechanism that already serves the Elfin at 2.6.139) is strong but is
   inference, not a line-level proof.
-- **`factory_a` is rewritten.** If any per-unit calibration lives only there (and not in the
-  preserved `eeprom`), it could be lost. XGIMI's own updates do this, so it is probably model-generic,
-  but it is a risk.
+- **`factory_a` is rewritten.** Per-unit calibration lives in the preserved `xgimicri` partition, not
+  here (see "Factory calibration across the update"), so this is a smaller risk than it first looked.
+  It still matters only if something unit-specific lives *only* in `factory_a`; the distributed images
+  hold just `factory_clt`/`factory_svc` there, and a live unit's `factory_a` was not read (needs root).
 - **The file is named for the HORIZON Pro.** No Elfin-named (`XGIMI_XGIMIGALILEO_XL03A.bin`) 3.x
   image was located. The content is multi-model, but XGIMI officially warns against cross-model files.
-- **`userdata` is wiped**, and a later downgrade to 2.6.139 may be blocked by a version/rollback check
-  (`incompatible version` is present in MBOOT).
+- **`userdata` is wiped** on install. A downgrade back to 2.6.139 is **not** blocked by AVB rollback:
+  every vbmeta struct in both images carries `rollback_index = 0` (see "Anti-rollback and recovery"),
+  so AVB permits it. One residual unknown is the AVB signing key change between generations and any
+  hardware rollback counter, which could not be read.
 - Recovery from a bad flash means re-running the stock 2.6.139 Elfin `.bin` over the same USB upgrade,
-  which only works if MBOOT still boots.
+  which only works if MBOOT still boots. Both `F131` profiles name the same recovery file
+  (`UpdateBinName = "XGIMI_XGIMIGALILEO_XL03A.bin"`), and the local 2.6.139 image is confirmed to match
+  the unit (see below).
+
+### Correction: `incompatible version` is not a rollback gate
+
+An earlier version of this page cited `incompatible version` in MBOOT as evidence of a downgrade
+block. That was **wrong**. In both MBOOTs the string sits at the end of the standard zlib error table
+(`need dictionary`, `stream end`, `file error`, `stream error`, `data error`, `insufficient memory`,
+`buffer error`, `incompatible version`) — it is zlib's `Z_VERSION_ERROR`, unrelated to firmware
+versions. MBOOT does have a `do_checkVersion` command handler, but neither USB-install script calls it.
+
+### Anti-rollback and recovery (verified)
+
+- **AVB rollback indexes.** Every `AVB0` vbmeta struct in both the 2.6.139 and 3.22.314 images has
+  `rollback_index = 0` and `rollback_index_location = 0` (parsed directly from the image bytes). AVB
+  forbids installing an image whose index is *lower* than the stored one; equal indexes do not block.
+  So standard Android Verified Boot does not prevent returning to 2.6.139.
+- **The local 2.6.139 image matches this exact unit.** The AVB chain digest — SHA-256 over the main
+  `vbmeta`, `vbmeta_system` and `oem` vbmeta blobs concatenated — computes to
+  `dbe04ca486886c35a2060694be5d71afaa878709ee7fc5fe7b74827f9855e95e`, byte-for-byte the
+  `androidboot.vbmeta.digest` the Elfin reports in its own kernel cmdline. The recovery `.bin` is
+  therefore the correct one for this projector. Its full-file SHA-256 is
+  `72ae2e7d24ebb0c664024ddffde78eb5d526752c733ff9838c096d36a2ea58f6`.
+- **Not fully reversible yet.** No confirmed 3.22.314 → 2.6.139 downgrade on a real Elfin was found,
+  the main-system AVB key changed between generations, and XGIMI does not support cross-model files.
+  Keep a FAT32 recovery stick with the stock 2.6.139 `.bin` ready before any experiment.
 
 ## Open items
 
