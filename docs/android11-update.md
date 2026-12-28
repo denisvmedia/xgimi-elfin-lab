@@ -10,12 +10,14 @@ to end. Do not flash on the strength of this document alone.
 - XGIMI ships **one multi-model firmware** for the whole platform (codename `kenai`, SoC M7632 /
   MT9612). A single `.bin` carries the profiles for the Elfin, HORIZON, HORIZON Pro, Aura, Halo and
   more, and each unit selects its own profile at runtime.
-- The USB-upgrade installer is gated by a **model check in the bootloader**
-  (`Xgimi_MultiModel_Check`), which reads the unit's stored model name and verifies the package
-  supports it. The package declares support by carrying that model's profile.
+- The single-`.bin` USB upgrade has **no model-admission check that reads the package's profile list**
+  (an earlier version of this page got that wrong; see the correction below). The installer rewrites
+  the partitions from the `.bin` regardless of model.
 - The Android 11 package **3.22.314** (build 2024-12-26) carries a full, updated **Elfin profile
-  (`F131`)**, so an Elfin should pass the check and install it. The unit keeps its identity because
-  the per-device `eeprom` partition is not overwritten.
+  (`F131`)**, which matters for the *runtime* configuration the unit picks after boot. The unit keeps
+  its identity because the per-device `eeprom` partition is not overwritten.
+- A separate low-level comparison of the two packages found **no obvious hardware incompatibility**
+  with the Elfin in the early boot, DDR and eMMC init, but it is not a safety guarantee.
 
 ## What was checked, and how
 
@@ -46,19 +48,49 @@ Key points for 3.22.314:
 - `userdata` is recreated (a full data wipe).
 - Partition layout matches 2.6.139; offsets shifted because MBOOT grew (0x462fb7 → 0x4bf9b7).
 
-### The real gate is in the bootloader (confirmed)
+### Correction: how the model check really works
 
-The model check is not in the script; it is in MBOOT. Both the 2.6.139 and the 3.22.314 MBOOT
-(3.22.314 MBOOT SHA-256 `683651573c…`) contain:
+An earlier version of this page claimed that `Xgimi_MultiModel_Check` reads the unit's model and
+validates it against the profiles the package carries, so an Elfin "passes because the `F131` profile
+is present." A disassembly of both MBOOTs shows that is **wrong**:
 
-- `Xgimi_check_usb_update_modelname`, `Xgimi_MultiModel_Check` → on failure
-  `fail : Xgimi_MultiModel_Check-----> not valid` → `refused`.
-- `USB Upgrade XgimiModelName:%s` (reads the unit's model, `F131` for the Elfin).
-- `MCU : mcu model is Matching , update continue`.
+- Both MBOOTs (3.22.314 MBOOT SHA-256 `683651573c…`) contain `Xgimi_check_usb_update_modelname`,
+  `Xgimi_MultiModel_Check`, and the debug strings `MultiModel[%d][%s]` and
+  `pModelName:%s[%d] pMultiModel[%s]`. The check compares the device's model name against an env
+  value, `xgimi_multi_model` — **not** against the profile directories inside the `.bin`.
+- The `Xgimi_check_usb_update_modelname` handler first looks for a **separate service INI on the USB
+  stick**. For a plain single-`.bin` install (no service INI), the `Xgimi_MultiModel_Check` branch is
+  **not taken** at all. So the ordinary USB upgrade has no model-admission gate that would refuse a
+  package based on model.
+- The `MCU : mcu model is Matching` string is about the microcontroller, and the Elfin's `F131`
+  profile sets `mcuType=4` (`EN_NONE_MCU_TYPE`, no MCU). It says nothing about admitting the package.
 
-MBOOT has **no hardcoded model list**. The set of supported models is declared by the package (the
-profiles it carries), which is exactly why one file serves many models. So the proof that an Elfin is
-accepted is that the package carries the `F131` profile — not a line of bootloader code.
+So nothing in the bootloader refuses the package on model grounds for a normal single-`.bin` install.
+That makes the install *more* likely to proceed, but it also means safety does **not** rest on a
+model check — it rests on the package genuinely being multi-model and the hardware actually matching.
+That is what the low-level comparison below is for.
+
+### Low-level compatibility (no obvious blocker, not a guarantee)
+
+A separate static comparison of the 2.6.139 and 3.22.314 packages (reproducible with
+`elfin_boot_compare.py`, stdlib only) found:
+
+- **Early boot (pre-MBOOT).** The USB script writes a 216 KiB early payload to the eMMC boot area
+  before MBOOT. That payload is **byte-identical** across Elfin 2.4.122/2.5.128/2.6.139,
+  HORIZON 2.6.139 and HORIZON Pro 2.6.139 — strong evidence of one shared hardware platform. In
+  3.22.314 it changed (newer), with the differences below.
+- **DRAM/MIU tables.** 34 of 38 tables are byte-identical; the four shared tables each flip **one bit**
+  in one entry (`C8 → 48`), and a new hardware selector code `0x5C` adds four tables. The meaning of
+  that bit could not be established — an **unresolved risk** for the specific DRAM on the Elfin board.
+- **eMMC init.** Near-identical; only PC-relative literal relocations differ.
+- **Optics.** `F131` keeps `DlpType=4` → the TI3437 driver, present and used in both MBOOTs; DLP
+  ready/power GPIO indices unchanged (PWM brightness params changed).
+- **Board.** `tvconfig` matches 358/370 files including `Board.h`, `Customer_1.ini`, `PM.bin`; RTPM
+  is byte-identical. `board.ini` bumps software I2C buses 3 → 5 and remaps one GPIO pad (role on the
+  XL03A unknown). `armfw` changed (equivalence not established); the DTB adds a 100 MiB IOMMU region.
+- **`factory_a`.** In **both** distributed packages it holds only `/bin/factory_clt` and
+  `/bin/factory_svc` — no calibration files. So comparing the two images does not settle whether a
+  live unit's per-unit calibration (if any, written after production) survives the rewrite.
 
 ### The Elfin profile is in the Android 11 package (confirmed)
 
