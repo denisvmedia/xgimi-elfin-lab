@@ -40,12 +40,23 @@ most likely returns 0 and `flashing unlock` ends in `device locked, forbid to wr
 Not confirmed yet: the value `get_unlock_ability` actually returns on this unit.
 
 ### 2. Does the bootloader verify the boot image at run time?
-**Maybe not.** The official update script sets `setenv verify n` and `setenv devicestate lock`,
-and the boot command is a plain `mmc read.p boot; bootm` with no explicit verify step.
-If `verify n` disables the AVB check at boot, then `verifiedbootstate=green` is cosmetic and a
-modified boot image would run without unlocking. This matches reports that the Elfin is rooted
-with a Magisk-patched boot.img rather than by unlocking.
-Not confirmed yet: whether `do_bootm` consults `verify` and skips AVB, or verifies regardless.
+**Yes, it looks enforced.** An earlier draft here guessed that `setenv verify n` might make
+`verifiedbootstate=green` cosmetic and let a Magisk-patched boot.img run without unlocking. The
+firmware evidence now points the other way:
+
+- The running kernel cmdline has **`SECURITY=ON`** (plus `efuse`), which is the MStar secure-boot
+  switch.
+- MBOOT carries a full RSA + eFuse chain: `authenticate android's boot and recover image`,
+  `authenticate the kernel image`, `Error: RSA Authentication Fail!!`, `Hash check failed.`,
+  `Customer KeyBank is valid`, `AES ... by Efuse key`, `MDrv_SYS_GetEfuseDid`. The build path is
+  `.../bootable/bootloader/mboot-mtk/mboot` (MT9612).
+- `setenv verify n` is the legacy U-Boot image CRC flag. It is separate from this RSA/eFuse
+  authentication, so it does not turn secure boot off.
+
+So a modified boot image would most likely fail RSA authentication and not boot. This is not a
+100% proof (the exact condition that gates `authenticate` is not traced), but the weight of evidence
+is against a simple Magisk-patched-boot route on this locked unit. No Elfin-specific report of such a
+root was found.
 
 ### 3. Is a repacked firmware `.bin` accepted over the USB upgrade?
 **Unknown.** The USB upgrade (long-press power, file on a FAT32 stick) checks a
