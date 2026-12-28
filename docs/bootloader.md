@@ -169,7 +169,7 @@ Verified by reading the bytes at these offsets:
   `0x3EE9A0`). No way to select it from Android has been found, so treat network fastboot as
   present in the bootloader but not reachable by a confirmed step.
 - The USB fastboot gadget descriptor at `0x43F534` is VID:PID `0bb4:0fff` (an Android/HTC-style
-  fastboot id). A host would see this id, not the Android adb id.
+  fastboot id). This is the expected VID:PID during fastboot enumeration, not yet verified on hardware.
 
 ### USB-Ethernet whitelist in MBOOT
 
@@ -179,9 +179,9 @@ The bootloader's USB-Ethernet driver accepts only five old USB 2.0 10/100 chips.
 | VID:PID | Chip |
 |---|---|
 | `0bda:8150` | Realtek RTL8150 |
-| `07a6:8515` | ADMtek AN986 "Pegasus" |
+| `07a6:8515` | ADMtek ADM8515 "Pegasus II" |
 | `0b95:772a` | ASIX AX88772A |
-| `0b95:772b` | ASIX AX88772B |
+| `0b95:772b` | ASIX AX88772B / AX88772C (revisions differ by `bcdDevice`) |
 | `0b95:7720` | ASIX AX88772 |
 
 None of the adapters on hand match: the RTL8153 (`0bda:8153`) and RTL8156 (`0bda:8156`) USB adapters,
@@ -195,7 +195,9 @@ Correction to an earlier note: the running system uses **`ttyS0`**, not `ttyS2`.
 
 - Android runtime: `ro.boot.console=ttyS0`, and the logcat boot line shows `console=ttyS0,115200`.
 - The official install script and both device trees (boot and recovery) set
-  `console=ttyS0,115200`. The boot cmdline also carries `ip=dhcp`, but see the recovery note below.
+  `console=ttyS0,115200`. The device tree's default bootargs also carry `ip=dhcp`, but the
+  bootloader replaces the cmdline: the running Android `/proc/cmdline` has `console=ttyS0,115200`
+  and no `ip=dhcp` (see the recovery note below).
 - `ttyS2,115200n8` appears only as a compiled-in string inside MBOOT. Which physical UART the
   bootloader itself drives is not established.
 
@@ -211,7 +213,8 @@ recovery image (SHA-256 `62d6c593b…`), kernel config read out of `IKCONFIG`:
 - `CONFIG_NET=y`, `CONFIG_INET=y`, `CONFIG_IPV6=y`, `CONFIG_PACKET=y`.
 - USB-Ethernet drivers built in: `CONFIG_USB_USBNET=y`, `CONFIG_USB_RTL8152=y` (covers RTL8152/8153),
   `CONFIG_USB_NET_AX8817X=y`. Wi-Fi stack present as modules: `CONFIG_CFG80211=m`, `CONFIG_MAC80211=m`.
-- `CONFIG_IP_PNP is not set`, so the `ip=dhcp` on the cmdline does nothing on its own.
+- `CONFIG_IP_PNP is not set`, so the `ip=dhcp` in the device tree's default bootargs does nothing
+  on its own (and it is not in the running cmdline anyway).
 
 The recovery ramdisk also has network tools as toybox links: `ifconfig`, `netstat`, `nc`, `netcat`,
 `microcom`, plus `insmod`/`modprobe`.
@@ -249,3 +252,19 @@ serves the listing but blocks automated file downloads, so open these in a brows
 
 The schematics and block-diagram exhibits are listed without a download link, which usually means
 they are under a confidentiality request.
+
+### FCC test reports: USB host setup (to investigate)
+
+The emissions test reports for FCC ID 2AFENXL03A describe how the lab wired the projector up. An EUT
+test setup usually names the support PC or laptop, the cable length and shielding, any ferrite, and
+the program used to exercise each port. If the projector was driven from a computer over USB during
+the test, that section documents a known-good way to attach a host, including the cable, without
+opening the case. This is the next thing worth reading.
+
+The reports are in the same FCC filing. Mirror hosts (`fccid.io`, `fcc.report`, `device.report`)
+block automated downloads with HTTP 403, so open a report in a browser:
+
+- Test reports: <https://fccid.io/2AFENXL03A> (the "Test Report" exhibits)
+
+Nothing here is confirmed until the report is read. Note the test likely exercised the USB-A port in
+host mode (its default), which is a different direction from the device mode this project is after.

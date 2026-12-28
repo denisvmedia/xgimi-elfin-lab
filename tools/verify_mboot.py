@@ -24,9 +24,9 @@ STRINGS = {
 WHITELIST_OFF = 0x43F50C
 WHITELIST = [
     (0x0BDA, 0x8150, "Realtek RTL8150"),
-    (0x07A6, 0x8515, "ADMtek AN986 Pegasus"),
+    (0x07A6, 0x8515, "ADMtek ADM8515 Pegasus II"),
     (0x0B95, 0x772A, "ASIX AX88772A"),
-    (0x0B95, 0x772B, "ASIX AX88772B"),
+    (0x0B95, 0x772B, "ASIX AX88772B/772C"),
     (0x0B95, 0x7720, "ASIX AX88772"),
 ]
 GADGET_OFF = 0x43F534          # USB device descriptor of the fastboot gadget
