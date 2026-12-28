@@ -230,6 +230,27 @@ versions. MBOOT does have a `do_checkVersion` command handler, but neither USB-i
   the main-system AVB key changed between generations, and XGIMI does not support cross-model files.
   Keep a FAT32 recovery stick with the stock 2.6.139 `.bin` ready before any experiment.
 
+### A second downgrade gate: `bin_time_check`
+
+Separate from AVB, MBOOT runs its own date check before installing a package. Both MBOOTs contain the
+strings `bin_time_check`, `bin_time_check failed`, `Build TIME STAMP :` and `FactoryFirmwareTime`. The
+check compares the package's build timestamp against the unit's factory-provisioned
+`FactoryFirmwareTime` (stored in `xgimicri`) and refuses a package that is **older**. Equal is allowed.
+
+- **Build timestamps** (from the `.bin` headers): 2.6.139 = `1666362685` (2022-10-21), 3.22.314 =
+  `1735220723` (2024-12-26). So a downgrade to 2.6.139 passes only if `FactoryFirmwareTime ≤ 1666362685`.
+- **`FactoryFirmwareTime` survives the update.** Its CRI reset-policy record in the 3.22.314 MBOOT is
+  `factory_reset = @xgimi_skip`, `user_reset = @xgimi_skip` (read directly from the MBOOT bytes), so the
+  update does not move it to 3.22.314's timestamp. The gate therefore depends on the preserved factory
+  value, not on the newer firmware.
+- **The actual value is unknown.** It lives in `xgimicri` (root-only) and is not in the diagnostics,
+  the live `logcat` buffer, or any `getprop`; it is logged only when the factory menu's `delivery_time`
+  item reads it, which should not be opened. So this cannot be confirmed read-only without root.
+- **Likely, not certain.** The unit's installed build date is `ro.build.date.utc = 1666358681`, 4004 s
+  *before* the distributed 2.6.139 stamp. A 2022 unit that shipped on 2.6.139 or earlier almost
+  certainly has `FactoryFirmwareTime ≤ 1666362685`, so the downgrade should pass — but without the
+  value this is an estimate.
+
 ## Open items
 
 1. Find an Elfin-named 3.22.314 / 3.24.327 image (truly official for XL03A), or get XGIMI to confirm.
@@ -237,3 +258,5 @@ versions. MBOOT does have a `do_checkVersion` command handler, but neither USB-i
 3. Confirm nothing unit-critical lives only in `factory_a`.
 4. Whether a normal OTA path from 2.6.139 to 3.x is offered for the Elfin at all (Google GMS handles
    the OTA; XGIMI may simply not have published it for the Elfin's OEM key).
+5. Read the unit's `FactoryFirmwareTime` value (needs root or the factory menu) to confirm the
+   `bin_time_check` downgrade gate would pass, instead of relying on the estimate above.
