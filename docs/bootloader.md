@@ -259,18 +259,33 @@ serves the listing but blocks automated file downloads, so open these in a brows
 The schematics and block-diagram exhibits are listed without a download link, which usually means
 they are under a confidentiality request.
 
-### FCC test reports: USB host setup (to investigate)
+### FCC test reports: a laptop drove the projector over USB
 
-The emissions test reports for FCC ID 2AFENXL03A describe how the lab wired the projector up. An EUT
-test setup usually names the support PC or laptop, the cable length and shielding, any ferrite, and
-the program used to exercise each port. If the projector was driven from a computer over USB during
-the test, that section documents a known-good way to attach a host, including the cable, without
-opening the case. This is the next thing worth reading.
+The FCC radio test reports (STS2105036W07 and STS2105036W09, FCC Part 15.247, May–June 2021) show
+the lab wiring. In the "block diagram of the system tested", for both the radiated and the conducted
+setup, the chain is:
 
-The reports are in the same FCC filing. Mirror hosts (`fccid.io`, `fcc.report`, `device.report`)
-block automated downloads with HTTP 403, so open a report in a browser:
+```
+AC plug -> power adapter -> EUT (projector) --C-2--> E-2 notebook
+```
 
-- Test reports: <https://fccid.io/2AFENXL03A> (the "Test Report" exhibits)
+The support-units table names the parts:
 
-Nothing here is confirmed until the report is read. Note the test likely exercised the USB-A port in
-host mode (its default), which is a different direction from the device mode this project is after.
+- **E-2 notebook: Lenovo ThinkPad E470.**
+- **C-2: a USB cable, 150 cm.** No ferrite core is noted for it.
+- Control software: **`QATool_Dbg`**, "provided by the customer … used to control the operating
+  channel as well as the output power level". This is XGIMI's factory QA/debug tool.
+
+So a standard laptop drove the projector over a 1.5 m USB cable, using a vendor debug tool, to steer
+the Wi-Fi channel and power during the test. This is a documented, known-good way to attach a host to
+the projector over USB without opening the case.
+
+What the report does **not** say is the USB protocol on that cable. A laptop controlling the
+projector points to the projector acting as a USB **device** (the `QATool_Dbg` link is most likely
+adb or a serial debug channel), which lines up with the device mode this project is chasing and with
+a direct port-to-port cable. The text alone does not prove device mode, and it does not give the
+cable type (A-to-A, or an adapter). The actual connection photos are in a separate "Test Setup
+Photos" exhibit, not in these reports; that exhibit would show the cable in the projector's port.
+
+Correcting an earlier guess: the laptop was driving the projector, so this is not a plain host-mode
+test of the USB-A port. It is the opposite direction, and a useful lead.
