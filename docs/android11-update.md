@@ -3,7 +3,7 @@
 This analyzes whether the XGIMI Elfin XL03A can move from its 2.6.139 (Android 10) firmware to the 3.x
 (Android 11) branch — and then it was done. On 2026-12-28 the unit was flashed with the multi-model
 3.22.314 package and **it worked**: the projector boots Android 11, keeps its Elfin identity, and its
-factory calibration survived byte-for-byte. The analysis below was the preparation; the
+autofocus calibration is unchanged. The analysis below was the preparation; the
 "[Outcome](#outcome--flashed-and-verified-on-the-unit-2026-12-28)" section records what actually
 happened. The design-level conclusion held up end to end, but note this is a cross-model package that
 XGIMI does not officially support — it is not risk-free, and a bad flash can brick the unit.
@@ -45,7 +45,7 @@ Verified live over ADB after the update:
 So MBOOT/secure-boot **accepted** the package, DDR trained, the device boots, and the **Elfin identity
 is preserved** (`F131` + `ZL01` OEM key) even though the package is nominally the HORIZON Pro's.
 
-**Factory calibration survived byte-for-byte.** The 11 autofocus coefficients read from the live log
+**The autofocus calibration survived.** The 11 autofocus coefficients read from the live log
 after the update are identical to the pre-update backup:
 
 ```
@@ -53,16 +53,59 @@ after the update are identical to the pre-update backup:
 90.589996   368.679993  100.000000  8.000000    504.000000
 ```
 
-This confirms the `@xgimi_skip` analysis end to end: the per-unit data in `xgimicri` is untouched by
-the update. Keystone/geometry calibration also loads normally (`m_prjKeyStonePt` corners present).
+This matches what the `@xgimi_skip` policy predicts. Only autofocus was compared. The other factory
+values (auto-keystone, ToF, optics, white balance) have the same policy, but they cannot be read
+without root, so their survival is expected and not measured.
+
+**Correction:** an earlier version of this page said that the `m_prjKeyStonePt` corners in the log show
+that the geometry calibration loads normally. They do not. They are the result of the last automatic
+keystone run, the same numbers as `actual_result` in the `ATVAutoKeystone` event.
 
 Notes from the live run:
-- `userdata` is wiped, so ADB network debugging resets to off and must be re-enabled, and the DHCP IP
-  changed. Re-authorize ADB on the new boot (check "always allow").
-- Auto-keystone accuracy was mediocre on this unit **before and after** — a pre-existing algorithm
-  limitation, not something the update changed (same preserved calibration).
-- A verified rollback stick (stock 2.6.139, `72ae2e7d…`, matching this unit's vbmeta digest) was kept
-  ready but **not needed**. The 3.22.314 → 2.6.139 downgrade was therefore not exercised.
+- `userdata` is wiped, so ADB network debugging resets to off and must be re-enabled. The IP address
+  can change. Re-authorize ADB on the new boot (check "always allow").
+- The stock 2.6.139 image (`72ae2e7d…`, matching this unit's vbmeta digest) was on the same stick under
+  another name, so a rollback would have needed a computer to rename the files first. It was **not
+  needed**, and the 3.22.314 → 2.6.139 downgrade remains untested.
+
+### After the update: Google Play crashes until it updates itself
+
+The firmware ships Google Play 42.8.19 (September 2024). On this unit it froze, crashed with
+`NoSuchElementException: Key …TvMainActivity@… is missing in the map`, and then crashed on every start.
+Clearing its data helped only for a short time.
+
+Play was already downloading its own update to 54.8.13. The old version used so much memory that the
+system killed it before the update finished (`lowmemorykiller: … swap is low`). The projector has
+1.7 GB of RAM. This order worked:
+
+1. Close the other apps, so that more memory is free.
+2. Clear the data of Google Play and open it.
+3. Leave it on the screen, even if it freezes. Here the update was ready after about one minute. The
+   log then says `Self-update ready to be installed, waiting for market to close`.
+4. Press Home. The update installs a few seconds later.
+
+After that Play opened twice without a crash, the second time after a forced stop. Removing the Play
+updates or flashing again brings the old version back.
+
+### Restoring apps and data
+
+- 14 of 15 saved apps installed again with `adb install`. Google blocked the old SmartTube package
+  (`com.teamsmart.videomanager.tv`), whose signing key was compromised in 2025. Its replacement
+  `org.smarttube.stable` installed normally.
+- `adb backup` on Android 10 followed by `adb restore` on Android 11 worked for VLC and one more app.
+- The restore dialog waits 60 seconds. `adb restore` returns 0 even when nothing was restored, so check
+  the log for `Full restore pass complete`. An expired dialog stays open and hides the next request:
+  close it with Back before trying again.
+
+### Automatic keystone
+
+The owner found automatic keystone unreliable before the update too. After the update, one run
+succeeded and three runs failed with `ERROR_USR_POINT` and left the picture uncorrected. At least the
+first of these failures happened around the time the screensaver was on. The cause is unknown.
+
+Each `ATVAutoKeystone` event in the log also holds `gyro_data`. Its length is about 4096 units, which
+fits the gravity vector of an accelerometer, so the tilt of the projector can be calculated from it
+without root. Which axis is roll, and the zero offset, are not calibrated yet.
 
 ## What was checked, and how
 
@@ -245,7 +288,7 @@ This was the pre-flash risk assessment. The flash on 2026-12-28 succeeded (see
   here (see "Factory calibration across the update"), so this is a smaller risk than it first looked.
   It still matters only if something unit-specific lives *only* in `factory_a`; the distributed images
   hold just `factory_clt`/`factory_svc` there, and a live unit's `factory_a` was not read (needs root).
-  **→ Resolved in practice: autofocus calibration came back byte-identical and the image works.**
+  **→ No problem seen: the autofocus coefficients are identical and the picture works.**
 - **The file is named for the HORIZON Pro.** No Elfin-named (`XGIMI_XGIMIGALILEO_XL03A.bin`) 3.x
   image was located. The content is multi-model, but XGIMI officially warns against cross-model files.
 - **`userdata` is wiped** on install. A downgrade back to 2.6.139 is **not** blocked by AVB rollback:
@@ -268,7 +311,8 @@ versions. MBOOT does have a `do_checkVersion` command handler, but neither USB-i
 ### Anti-rollback and recovery (verified)
 
 - **AVB rollback indexes.** Every `AVB0` vbmeta struct in both the 2.6.139 and 3.22.314 images has
-  `rollback_index = 0` and `rollback_index_location = 0` (parsed directly from the image bytes). AVB
+  `rollback_index = 0` (parsed directly from the image bytes). The chain descriptors put
+  `vbmeta_system` at rollback location 2 and `oem` at location 11, the same in both images. AVB
   forbids installing an image whose index is *lower* than the stored one; equal indexes do not block.
   So standard Android Verified Boot does not prevent returning to 2.6.139.
 - **The local 2.6.139 image matches this exact unit.** The AVB chain digest — SHA-256 over the main
@@ -306,8 +350,8 @@ check compares the package's build timestamp against the unit's factory-provisio
 
 Resolved by the live flash (2026-12-28):
 - ~~Confirm the 3.x MBOOT's secure-boot acceptance on this unit.~~ **Done — it booted.**
-- ~~Confirm nothing unit-critical lives only in `factory_a`.~~ **Done in practice — calibration preserved,
-  image works.**
+- ~~Confirm nothing unit-critical lives only in `factory_a`.~~ **No problem seen — autofocus
+  calibration is unchanged and the picture works.**
 
 Still open:
 1. Find an Elfin-named 3.22.314 / 3.24.327 image (truly official for XL03A), or get XGIMI to confirm.

@@ -39,7 +39,7 @@ There is no setting on the projector for this. The exception in the Android code
 - Turn IPv6 off on the LAN side of the router, or put the projector in a network without IPv6. Try this for a day first: other devices lose IPv6 too.
 - Update the router firmware, or report the announcement with lifetime 0 to the provider.
 
-Android 11 has a second way to keep IPv4 in this case (`mHasDisabledIPv6OnProvLoss`), but this projector stays on Android 10.
+Android 11 has a second way to keep IPv4 in this case (`mHasDisabledIPv6OnProvLoss`). The projector was updated to Android 11 on 2026-12-28 ([details](android11-update.md)). The test has not been repeated since then, so it is unknown whether the drops are gone. Everything above was measured on Android 10.
 
 ## Repeat the test
 
