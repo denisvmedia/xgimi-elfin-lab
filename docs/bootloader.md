@@ -235,12 +235,18 @@ recovery off; there is no confirmed way in over the network yet.
 
 Three names refer to the same chip and can coexist:
 
-- **MT9629** — the physical die marking (reported from FCC internal photo 6; not independently checked
-  here, since `fccid.io` blocks automated downloads).
+- **MT9629** — the physical die marking. Confirmed from the FCC internal photos: the main SoC reads
+  `MEDIATEK MT9629J/AATAB ... ARM`.
 - **M7632** — the platform name in the kernel config and `init.recovery.m7632.rc`.
 - **MT9612** — the tag in XGIMI's build paths.
 
 T31 is MediaTek's product family for this line, so it is not ruled out.
+
+Other chips visible in the internal photos: a Xilinx Zynq `XC7Z020` (ARM + FPGA, likely frame-rate
+conversion), the TI DLP set (`DLPA3000` power management marked `11A0381G4`, DLPC controllers), a
+MediaTek Wi-Fi/BT module (consistent with the `MT7668` seen on the USB bus), and Samsung DRAM next to
+the SoC. The board has an `I2C_DEBUG` pad group near the DLP power chip, which is an I2C bus, not the
+UART console. No header with readable `TX`/`RX` labels is visible at the resolution of these photos.
 
 ### FCC filing (board photos)
 
